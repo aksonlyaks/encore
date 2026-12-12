@@ -1,0 +1,46 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/riff_widget_bg"
+    android:clipToOutline="true">
+
+    <ImageView android:id="@+id/w_backdrop" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="centerCrop" android:importantForAccessibility="no" />
+    <ImageView android:layout_width="match_parent" android:layout_height="match_parent"
+        android:src="@drawable/riff_widget_scrim" android:scaleType="fitXY" android:importantForAccessibility="no" />
+
+    <LinearLayout android:id="@+id/w_root" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:gravity="center_vertical" android:orientation="horizontal" android:padding="12dp">
+
+        <ImageView android:id="@+id/w_art" android:layout_width="wrap_content" android:layout_height="match_parent"
+            android:adjustViewBounds="true" android:maxWidth="120dp" android:scaleType="fitCenter"
+            android:src="@drawable/riff_w_note" android:background="@drawable/riff_widget_art_bg" android:contentDescription="Album art" />
+
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:layout_marginStart="12dp" android:orientation="vertical">
+            <TextView android:id="@+id/w_title" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:ellipsize="end" android:text="Encore"
+                android:textColor="#FFFFFFFF" android:textSize="15sp" android:textStyle="bold" />
+            <TextView android:id="@+id/w_artist" android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:singleLine="true" android:ellipsize="end" android:text="Tap to play music"
+                android:textColor="#CCFFFFFF" android:textSize="12sp" />
+            <ProgressBar android:id="@+id/w_progress" style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent" android:layout_height="3dp" android:layout_marginTop="8dp"
+                android:max="1000" android:progress="0" android:progressDrawable="@drawable/riff_widget_progress" />
+            <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="4dp" android:gravity="center_vertical" android:orientation="horizontal">
+                <ImageButton android:id="@+id/w_prev" android:layout_width="40dp" android:layout_height="40dp"
+                    android:background="@android:color/transparent" android:src="@drawable/riff_w_prev" android:scaleType="center"
+                    android:contentDescription="Previous" />
+                <ImageButton android:id="@+id/w_play" android:layout_width="42dp" android:layout_height="42dp"
+                    android:layout_marginStart="10dp" android:layout_marginEnd="10dp"
+                    android:background="@drawable/riff_widget_play_bg" android:src="@drawable/riff_w_play" android:scaleType="center"
+                    android:contentDescription="Play or pause" />
+                <ImageButton android:id="@+id/w_next" android:layout_width="40dp" android:layout_height="40dp"
+                    android:background="@android:color/transparent" android:src="@drawable/riff_w_next" android:scaleType="center"
+                    android:contentDescription="Next" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</FrameLayout>

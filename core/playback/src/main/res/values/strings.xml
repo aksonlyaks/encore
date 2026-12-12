@@ -1,0 +1,5 @@
+<resources>
+    <string name="riff_widget_large">Encore player (large)</string>
+    <string name="riff_widget_compact">Encore player</string>
+    <string name="riff_widget_desc">Album art and playback controls</string>
+</resources>

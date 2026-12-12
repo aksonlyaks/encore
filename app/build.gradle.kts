@@ -1,0 +1,67 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.compose)
+}
+
+android {
+    namespace = "dev.abhi.riff"
+    compileSdk {
+        version = release(37) { minorApiLevel = 1 }
+    }
+    defaultConfig {
+        applicationId = "dev.abhi.riff"
+        minSdk = 26
+        targetSdk = 36
+        versionCode = 14
+        versionName = "0.9.2"
+    }
+    // One fixed key for every build, so the in-app updater can install new versions over old ones.
+    // Keep riff.keystore private (it's in .gitignore); anyone with it can sign APKs Android treats as Riff.
+    signingConfigs {
+        getByName("debug") {
+            val shared = rootProject.file("riff.keystore")
+            if (shared.exists()) {
+                storeFile = shared
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+    buildTypes {
+        release {
+            isMinifyEnabled = false
+            signingConfig = signingConfigs.getByName("debug")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+        isCoreLibraryDesugaringEnabled = true
+    }
+    buildFeatures { compose = true }
+    packaging { resources.excludes += setOf("META-INF/*.md", "META-INF/LICENSE*", "META-INF/NOTICE*") }
+}
+
+dependencies {
+    coreLibraryDesugaring(libs.desugar)
+    implementation(project(":core:youtube"))
+    implementation(project(":core:playback"))
+    implementation(project(":core:account"))
+    implementation(project(":core:library"))
+    implementation(libs.zxing)
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.lifecycle.viewmodel.compose)
+    implementation(libs.androidx.lifecycle.runtime.compose)
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.material3)
+    implementation(libs.compose.material.icons)
+    implementation(libs.compose.ui.tooling.preview)
+    debugImplementation(libs.compose.ui.tooling)
+    implementation(libs.coil.compose)
+    implementation(libs.coil.network.okhttp)
+    implementation(libs.coroutines.guava)
+    implementation(libs.androidx.palette)
+}

@@ -1,0 +1,108 @@
+# CLAUDE.md — Encore developer notes
+
+Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music player for Android with Android Auto, built on NewPipeExtractor. This file holds the project context, build notes and development history. User-facing information lives in `README.md`.
+
+## Project facts
+- Package / applicationId: `dev.abhi.riff` (kept after the rename so updates install over old builds; Kotlin packages and class names still say `riff`).
+- User-visible name: **Encore**. Use "Encore" in every UI string, notification, widget and Android Auto label.
+- Accent green `#2EE68A` (`RiffGreen` in `ui/Theme.kt`); launcher icon background `#0B1F17`.
+- Repo: `github.com/aksonlyaks/encore` (public). Releases feed the in-app updater.
+
+## Build
+- AGP 9.5.3, built-in Kotlin 2.5.0, Gradle 9.9.4, JDK 17+, compileSdk 37.1, minSdk 26, targetSdk 36, core-library desugaring.
+- Compose BOM 2026.12.00, Media3 1.11.1, NewPipeExtractor v0.27.1, Coil 3.7.0, Room 2.8.5 + KSP.
+- `./gradlew assembleDebug lintDebug` — APK in `app/build/outputs/apk/debug/`.
+- Builds run online (offline Gradle failed in the build sandbox).
+- `ksp.incremental=false` in `gradle.properties` works around a KSP snapshot bug.
+- Always confirm BUILD SUCCESSFUL, lint 0 errors, and the APK's version with `aapt2 dump badging` (APK size alone is not proof of a new build).
+
+## Signing
+- Debug builds are signed with `riff.keystore` (copy of a standard debug key; alias `androiddebugkey`, password `android`, SHA-256 `51:DC:7E:75:…:53:3C`), configured in `signingConfigs.debug` in `app/build.gradle.kts`.
+- The keystore is git-ignored and must never be committed. Losing it means updates can no longer install over existing installs.
+- Before wide distribution: create a proper release key with a strong password (one-time reinstall for users).
+
+## Modules
+- `app` — Compose UI, `MainViewModel`, updater (`Updater.kt`), crash logs (`CrashLogs.kt`), AI mixes (`AiMix.kt`), stats screen.
+- `core/youtube` — NewPipeExtractor wrapper (`YouTubeMusic`), OkHttp downloader, PoToken (BotGuard in a WebView), lyrics, genres, trending/new releases (`Browse.kt`).
+- `core/playback` — `PlaybackService` (Media3 `MediaLibraryService`), `YouTubeStreamDataSource`, `AutoBrowser` (Android Auto), downloads + `DownloadService`, SponsorBlock, audio effects, widgets, lock screen player, `PlayStats`, `DriveDetector`, `Taste`. Depends on `core/account`.
+- `core/account` — TV-style Google sign-in (OAuth device flow), `SecureStore` (Android Keystore AES-GCM), `TvMusicFeed`, `TvLibrary`.
+- `core/library` — Room DB (`LibraryDb`, v2 with `MIGRATION_1_2` for `play_events`), sync, settings.
+
+## Conventions and gotchas
+- In `MainViewModel`, declare every property used by `init` **above** the `init` block. Coroutines on `Main.immediate` run synchronously, so a later declaration is still null (this caused the v0.9.0 launch crash).
+- Avoid APIs above minSdk without checks (lint `NewApi`), e.g. `SortedSet.reversed()` (API 35) → use `.distinct().sortedDescending()`.
+- Use the platform `registerReceiver` (not `ContextCompat`), and don't call `NotificationCompat.setSilent` (old androidx.core).
+- Starting `DownloadService` from the background can be refused — always wrap in `runCatching`; `onTimeout` handles Android 15's 6-hour dataSync cap.
+- Never log or export tokens; crash logs and the debug dump redact them.
+- AI providers only ever receive the user's prompt and the taste-profile text summary — never raw history.
+- When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
+
+## Release process
+1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`; add a history entry below.
+2. Build + lint, verify badging.
+3. Push to `main`, then create a GitHub release tagged `vX.Y.Z` with the APK attached (first non-draft release with an `.apk` asset is what the updater picks).
+
+## Development history
+
+### Phase 1
+- YouTube Music song search (falls back to regular YouTube search if the songs shelf is empty)
+- Background playback with notification, lock-screen and Bluetooth controls (Media3 `MediaLibraryService`)
+- Mini-player and full-screen player with artwork-tinted gradient, seek bar, shuffle and repeat
+- 512 MB audio cache; automatic re-resolution when a stream URL expires (HTTP 403)
+- PoToken provider ported from NewPipe (BotGuard in a WebView)
+
+### Phase 2
+- Home: recently played, Quick picks (radio seeded by last song), Trending music charts
+- Search filters for Songs, Albums, Artists, Playlists with detail pages; Play/Shuffle buttons
+- Track menu (Play next, Add to queue, Start radio); queue screen
+- Endless autoplay from a YouTube Music radio (works from notification and Bluetooth)
+
+### Phase 2.5
+- TV-style Google sign-in (OAuth device flow ported from SmartTube); TV OAuth client pulled from YouTube's TV web app at runtime
+- Multiple accounts; refresh tokens encrypted with an Android Keystore AES-GCM key
+- Liked-songs probe across WEB_REMIX and TV clients (VLLM/VLLL)
+
+### Phase 3
+- Local-first Room library: liked songs, playlists, history, downloads; works offline and signed out
+- Sync via YouTube TV client: Liked Music (`VLLM`, fallback `VLLL`) and playlists (`FEplaylist_aggregation`)
+- Two-way likes (`like/like`, `like/removelike`), offline changes queued in `pending_actions`
+- YouTube playlists sync one-way; local playlists fully editable
+- Downloads into a permanent Media3 cache (Wi-Fi only by default); "Export library debug file"
+
+### Phase 3.1
+- Home shows the YouTube TV Music tab (`FEtopics_music`) as shelves, cached offline, more on scroll, pull to refresh
+
+### Phase 5a — Sound & quality (v0.5.0)
+- Streaming/download quality tiers; cache keyed per tier
+- 10-band EQ (DynamicsProcessing on Android 9+), bass boost, surround, loudness boost
+- Volume levelling from YouTube `loudnessDb`; spatial audio flag; audio session broadcast for Dolby/Wavelet
+- Now Playing shows actual format
+
+### Phase 5b — Lyrics, sleep timer, transitions, song info (v0.5.1)
+- LRCLIB lyrics (±4 s length match), synced highlighting, tap to seek, disk cache
+- Sleep timer with fade-out; 0–12 s smooth transitions with 10 s preload
+- Song info sheet
+
+### v0.5.2 — Non-music skipping and playback recovery
+- SponsorBlock `music_offtopic` skip (optional sponsor/selfpromo), hash-prefix API, max 80% cut
+- Recovery: network wait, Opus→AAC fallback, URL refresh, alternate uploads, 20 s stall = failure
+
+### v0.6 — Look & discovery
+- Edge-to-edge Now Playing art, widgets (4×4, 4×2), lock screen player, 21 genres, AI mixes
+
+### v0.7 — Android Auto
+- Home/Library/Genres/Radio tabs, voice search, Like/Shuffle/Repeat/Radio buttons, resume, artwork via content provider
+
+### v0.8.0 — Phase 6
+- Foreground download service with pause/resume/cancel; in-app updater (GitHub releases or JSON); fixed signing key; crash/ANR logs with redaction; widget taps open the player
+
+### v0.9.0 — Smarter Home, stats & taste profile
+- Rows that keep loading; "For right now" (time of day / drive via Android Auto or car Bluetooth); Trending (India/Global); New releases
+- Listening stats (`play_events`, DB v2) and 90-day taste profile feeding mixes and AI prompts
+
+### v0.9.1
+- Fix crash on launch (`homePrefs` declared after `init` in `MainViewModel`)
+
+### v0.9.2 — Encore
+- Renamed to Encore; adaptive + monochrome launcher icon and notification icon; neon-green accent
+- Published to GitHub (`aksonlyaks/encore`) with release v0.9.2

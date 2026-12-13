@@ -4,6 +4,12 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 
 > Encore is an independent personal project. It is not affiliated with, endorsed by or connected to YouTube or Google.
 
+## Screenshots
+
+![Encore: Home, Now Playing, Lyrics and Stats](docs/screenshots/overview.png)
+
+<sub>Rendered from the app's own screens with sample songs and generated cover art (no real artists or YouTube content). Android Auto screenshots coming soon.</sub>
+
 ## Features
 
 **Listening**

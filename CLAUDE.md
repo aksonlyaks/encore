@@ -37,6 +37,12 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - AI providers only ever receive the user's prompt and the taste-profile text summary — never raw history.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
+## README screenshots
+- `app/src/test/java/dev/abhi/riff/Showcase.kt` renders the real Compose screens (Home, Now Playing, Lyrics, Stats) on the JVM with Robolectric, sample songs and generated cover art — no network, no emulator.
+- Run `./gradlew :app:testDebugUnitTest --tests '*Showcase*'` → raw PNGs in `app/build/showcase/`; then frame them into `docs/screenshots/` (rounded frames + `overview.png` strip).
+- The view model's own loads are cancelled so only sample data shows; the playback service is made unbindable in tests.
+- Android Auto can't be rendered this way — capture it with the Desktop Head Unit or in the car.
+
 ## Release process
 1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`; add a history entry below.
 2. Build + lint, verify badging.

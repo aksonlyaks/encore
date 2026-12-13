@@ -54,7 +54,10 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         if (controller != null) return
         scope.launch {
             val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
-            val c = MediaController.Builder(context, token).buildAsync().await()
+            // A refused connection (service unavailable) must not crash the UI; playback just stays idle.
+            val c = runCatching { MediaController.Builder(context, token).buildAsync().await() }
+                .onFailure { android.util.Log.w("PlayerConnection", "MediaController connect failed", it) }
+                .getOrNull() ?: return@launch
             controller = c
             c.addListener(object : Player.Listener {
                 override fun onEvents(player: Player, events: Player.Events) = refresh()

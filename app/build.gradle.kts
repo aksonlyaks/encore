@@ -12,8 +12,8 @@ android {
         applicationId = "dev.abhi.riff"
         minSdk = 26
         targetSdk = 36
-        versionCode = 14
-        versionName = "0.9.2"
+        versionCode = 15
+        versionName = "0.9.3"
     }
     // One fixed key for every build, so the in-app updater can install new versions over old ones.
     // Keep riff.keystore private (it's in .gitignore); anyone with it can sign APKs Android treats as Riff.
@@ -30,8 +30,13 @@ android {
     }
     buildTypes {
         release {
-            isMinifyEnabled = false
-            signingConfig = signingConfigs.getByName("debug")
+            // R8 shrinks and optimises the release build. Output is unsigned on purpose:
+            // scripts/sign-release.sh signs it with the release key plus the rotation lineage,
+            // so it installs as an update over builds signed with the old key (riff.keystore).
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            signingConfig = null
         }
     }
     compileOptions {

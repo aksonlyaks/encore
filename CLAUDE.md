@@ -17,9 +17,12 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Always confirm BUILD SUCCESSFUL, lint 0 errors, and the APK's version with `aapt2 dump badging` (APK size alone is not proof of a new build).
 
 ## Signing
-- Debug builds are signed with `riff.keystore` (copy of a standard debug key; alias `androiddebugkey`, password `android`, SHA-256 `51:DC:7E:75:…:53:3C`), configured in `signingConfigs.debug` in `app/build.gradle.kts`.
-- The keystore is git-ignored and must never be committed. Losing it means updates can no longer install over existing installs.
-- Before wide distribution: create a proper release key with a strong password (one-time reinstall for users).
+- **Release builds** (`./gradlew assembleRelease && scripts/sign-release.sh`) are R8-shrunk and signed with `encore-release.jks` (RSA 4096, alias `encore`, SHA-256 `4E:F1:EA:D3:…:D4:D6`) plus the rotation lineage `encore-signing.lineage` (old key → new key, rotation from Android 9 / API 28).
+  - Android 9+ sees the new key and accepts it as an update over builds signed with the old key; Android 8.x still verifies the old key's v2 signature.
+  - Passwords live in `keystore.properties`. `*.jks`, `riff.keystore`, `keystore.properties` and `*.lineage` are git-ignored — never commit them.
+  - Keep **both** keys and the lineage file backed up: the old key is still needed while minSdk < 28.
+- **Debug builds** are still signed with the old key `riff.keystore` (alias `androiddebugkey`, password `android`, SHA-256 `51:DC:7E:75:…:53:3C`). A debug build installs over a release build only on Android 8.x; on 9+ it is treated as a downgrade of signing — use release builds for real installs.
+- R8 keep rules are in `app/proguard-rules.pro` (NewPipeExtractor, Rhino, nanojson, jsoup, JS bridge, and all `dev.abhi.riff` classes are kept).
 
 ## Modules
 - `app` — Compose UI, `MainViewModel`, updater (`Updater.kt`), crash logs (`CrashLogs.kt`), AI mixes (`AiMix.kt`), stats screen.
@@ -45,8 +48,8 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ## Release process
 1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`; add a history entry below.
-2. Build + lint, verify badging.
-3. Push to `main`, then create a GitHub release tagged `vX.Y.Z` with the APK attached (first non-draft release with an `.apk` asset is what the updater picks).
+2. `./gradlew assembleRelease lintRelease && scripts/sign-release.sh` → `app/build/outputs/apk/release/Encore-vX.Y.Z.apk`; verify badging and `apksigner verify --print-certs`.
+3. Push to `main`, then create a GitHub release tagged `vX.Y.Z` with the signed release APK attached (first non-draft release with an `.apk` asset is what the updater picks).
 
 ## Development history
 
@@ -112,3 +115,8 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 ### v0.9.2 — Encore
 - Renamed to Encore; adaptive + monochrome launcher icon and notification icon; neon-green accent
 - Published to GitHub (`aksonlyaks/encore`) with release v0.9.2
+
+### v0.9.3 — Release build
+- New release key (RSA 4096) with signing-key rotation from the old key, so it installs over earlier builds and keeps data
+- R8 shrinking and resource shrinking (APK ~4 MB instead of ~27 MB)
+- Fix: a refused MediaController connection no longer crashes the UI

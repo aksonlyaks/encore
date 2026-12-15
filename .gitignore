@@ -6,4 +6,6 @@ local.properties
 
 riff.keystore
 *.jks
-.kotlin/
+keystore.properties
+encore-signing.lineage
+*.lineage

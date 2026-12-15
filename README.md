@@ -43,7 +43,7 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 - In-app updates from GitHub releases and on-device crash logs
 
 ## Install
-1. Download the latest `Encore-vX.Y.Z-debug.apk` from [Releases](https://github.com/aksonlyaks/encore/releases).
+1. Download the latest `Encore-vX.Y.Z.apk` from [Releases](https://github.com/aksonlyaks/encore/releases).
 2. Open it on your phone and allow "Install unknown apps".
 3. Optional: Settings › Updates → enter `aksonlyaks/encore` to get update prompts in the app.
 

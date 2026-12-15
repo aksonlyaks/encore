@@ -1,0 +1,2 @@
+• New name: Encore, with a new neon-green icon and themed icon for Android 13+
+• Fix: crash on launch in 0.9.0

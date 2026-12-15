@@ -45,6 +45,8 @@ android {
         isCoreLibraryDesugaringEnabled = true
     }
     buildFeatures { compose = true }
+    // No Google-encrypted dependency blob in the APK (required by IzzyOnDroid / F-Droid).
+    dependenciesInfo { includeInApk = false; includeInBundle = false }
     testOptions { unitTests { isIncludeAndroidResources = true; all { it.maxHeapSize = "3g" } } }
     packaging { resources.excludes += setOf("META-INF/*.md", "META-INF/LICENSE*", "META-INF/NOTICE*") }
 }

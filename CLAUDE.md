@@ -46,8 +46,13 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - The view model's own loads are cancelled so only sample data shows; the playback service is made unbindable in tests.
 - Android Auto can't be rendered this way — capture it with the Desktop Head Unit or in the car.
 
+## Store metadata
+- Fastlane tree in `fastlane/metadata/android/en-US/` (title, short/full description, 512 px icon, phone screenshots, `changelogs/<versionCode>.txt`) for IzzyOnDroid / F-Droid. Add a changelog file with every release.
+- `dependenciesInfo` is disabled so the APK has no Google dependency blob (IzzyOnDroid/F-Droid requirement).
+- Obtainium badge link lives in the README (`docs/badges/obtainium.png`).
+
 ## Release process
-1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`; add a history entry below.
+1. Bump `versionCode` / `versionName` in `app/build.gradle.kts`; add a history entry below and `fastlane/.../changelogs/<versionCode>.txt`.
 2. `./gradlew assembleRelease lintRelease && scripts/sign-release.sh` → `app/build/outputs/apk/release/Encore-vX.Y.Z.apk`; verify badging and `apksigner verify --print-certs`.
 3. Push to `main`, then create a GitHub release tagged `vX.Y.Z` with the signed release APK attached (first non-draft release with an `.apk` asset is what the updater picks).
 

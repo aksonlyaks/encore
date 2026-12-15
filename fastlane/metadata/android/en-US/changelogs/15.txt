@@ -1,0 +1,2 @@
+• Release build: smaller (about 4 MB) and faster, signed with a new release key (installs over earlier versions)
+• Fix: the app no longer crashes if the playback service can't be reached

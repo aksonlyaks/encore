@@ -6,6 +6,8 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 
 <p align="center"><img src="docs/screenshots/demo.gif" width="300" alt="Encore demo: Home, Now Playing, lyrics and stats"></p>
 
+<p align="center"><a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.abhi.riff%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Faksonlyaks%2Fencore%22%2C%22author%22%3A%22aksonlyaks%22%2C%22name%22%3A%22Encore%22%7D"><img src="docs/badges/obtainium.png" height="48" alt="Get it on Obtainium"></a></p>
+
 <p align="center"><a href="https://github.com/aksonlyaks/encore/releases/latest"><b>Download the latest APK</b></a> · Android 8.0+ · Android Auto · No ads, no tracking</p>
 
 ## Screenshots
@@ -49,7 +51,8 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 ## Install
 1. Download the latest `Encore-vX.Y.Z.apk` from [Releases](https://github.com/aksonlyaks/encore/releases).
 2. Open it on your phone and allow "Install unknown apps".
-3. Optional: Settings › Updates → enter `aksonlyaks/encore` to get update prompts in the app.
+3. Or add it to [Obtainium](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22dev.abhi.riff%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2Faksonlyaks%2Fencore%22%2C%22author%22%3A%22aksonlyaks%22%2C%22name%22%3A%22Encore%22%7D) to get updates automatically.
+4. Optional: Settings › Updates → enter `aksonlyaks/encore` to get update prompts in the app.
 
 Requires Android 8.0 or newer. For Android Auto with a sideloaded app, enable Android Auto's developer settings and turn on "Unknown sources".
 

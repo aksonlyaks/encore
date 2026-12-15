@@ -1,0 +1,21 @@
+<p>Encore is a free, open-source YouTube Music player for Android with full <b>Android Auto</b> support. No ads, no account of its own, no tracking.</p>
+<p><b>Listening</b></p>
+<ul>
+<li>Search songs, albums, artists and playlists; background playback with notification, lock-screen and Bluetooth controls</li>
+<li>Endless radio, queue editing, synced lyrics, sleep timer and smooth transitions</li>
+<li>Skips intros and talking in music videos (SponsorBlock, optional)</li>
+</ul>
+<p><b>Discovery</b></p>
+<ul>
+<li>"For right now" mixes that adapt to the time of day and to driving</li>
+<li>Your YouTube Music home feed, Trending, New releases and 21 genre mixes</li>
+<li>AI mixes from a text prompt (on-device, or Gemini / Claude with your own key)</li>
+</ul>
+<p><b>Your library</b></p>
+<ul>
+<li>TV-style Google sign-in (approve a code; Encore never sees your password); liked songs and playlists sync</li>
+<li>Downloads for offline listening; listening stats and taste profile kept on your phone</li>
+</ul>
+<p><b>Sound</b>: quality settings, 10-band equalizer, bass boost, loudness and volume levelling.</p>
+<p><b>Everywhere</b>: Android Auto with voice search, home-screen widgets, lock-screen player, in-app updates.</p>
+<p>Encore uses NewPipeExtractor and is not affiliated with YouTube or Google. Non-free network services: YouTube, and optionally SponsorBlock, LRCLIB, Gemini/Claude.</p>

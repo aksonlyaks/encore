@@ -1,0 +1,20 @@
+name: Feature request
+description: Suggest an idea for Encore
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: Describe the problem or moment where Encore falls short.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Your idea
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options: [Playback, Discovery / Home, Library, Android Auto, Sound, Look & feel, Other]

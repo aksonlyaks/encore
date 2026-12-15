@@ -4,6 +4,10 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 
 > Encore is an independent personal project. It is not affiliated with, endorsed by or connected to YouTube or Google.
 
+<p align="center"><img src="docs/screenshots/demo.gif" width="300" alt="Encore demo: Home, Now Playing, lyrics and stats"></p>
+
+<p align="center"><a href="https://github.com/aksonlyaks/encore/releases/latest"><b>Download the latest APK</b></a> · Android 8.0+ · Android Auto · No ads, no tracking</p>
+
 ## Screenshots
 
 ![Encore: Home, Now Playing, Lyrics and Stats](docs/screenshots/overview.png)
@@ -48,6 +52,9 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 3. Optional: Settings › Updates → enter `aksonlyaks/encore` to get update prompts in the app.
 
 Requires Android 8.0 or newer. For Android Auto with a sideloaded app, enable Android Auto's developer settings and turn on "Unknown sources".
+
+## Contributing
+Bug reports, ideas and pull requests are welcome — see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Build from source
 Requires JDK 17+ and an Android SDK with platform `android-37.1`.

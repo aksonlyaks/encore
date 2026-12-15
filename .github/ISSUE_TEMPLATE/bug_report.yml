@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work, crashes or plays wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! Please check [open issues](https://github.com/aksonlyaks/encore/issues) first.
+        **Never paste Google tokens, cookies or AI keys here.** Crash logs from Encore already have them removed.
+  - type: input
+    id: version
+    attributes:
+      label: Encore version
+      description: Settings › Updates shows it (e.g. 0.9.3)
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Phone and Android version
+      placeholder: Pixel 8, Android 16
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where does it happen?
+      options: [Playback, Search / Home, Library / sync, Downloads, Android Auto, Lyrics, Widgets / lock screen, Updates, Other]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Search for …
+        2. Tap …
+  - type: textarea
+    id: log
+    attributes:
+      label: Crash log
+      description: After a crash, Encore offers "Share log" on the next launch, or find it in Settings › Updates & crash logs.
+      render: text

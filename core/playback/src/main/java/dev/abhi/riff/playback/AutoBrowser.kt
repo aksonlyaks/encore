@@ -14,6 +14,8 @@ import dev.abhi.riff.account.TvMusicFeed
 import dev.abhi.riff.library.DownloadState
 import dev.abhi.riff.library.Library
 import dev.abhi.riff.youtube.Browse
+import dev.abhi.riff.youtube.CollectionType
+import dev.abhi.riff.youtube.MusicCollection
 import dev.abhi.riff.youtube.Genres
 import dev.abhi.riff.youtube.Track
 import dev.abhi.riff.youtube.YouTubeMusic
@@ -36,6 +38,10 @@ class AutoBrowser(private val context: Context) {
     @Volatile private var quickPicks: List<Track> = emptyList()
     @Volatile private var lastSearch: List<Track> = emptyList()
     private val searches = ConcurrentHashMap<String, List<Track>>()
+    private val searchCollections = ConcurrentHashMap<String, List<MusicCollection>>()
+    private val collections = ConcurrentHashMap<String, MusicCollection>()
+    private val loaded = ConcurrentHashMap<String, List<Track>>()
+    @Volatile private var downloaded: Set<String> = emptySet()
 
     // ---------- Tree ----------
 
@@ -65,7 +71,16 @@ class AutoBrowser(private val context: Context) {
             remember(t)
             playable("radio:${t.videoId}", t.title, "Radio · ${t.artist}", ArtworkProvider.art(context, t.thumbnailUrl))
         }
-        else -> list(parentId).take(MAX).map { song(it, parentId) }
+        else -> {
+            refreshDownloaded()
+            list(parentId).take(MAX).map { song(it, parentId) }
+        }
+    }
+
+    private suspend fun refreshDownloaded() {
+        downloaded = runCatching {
+            Library.downloads.first().filter { it.state == DownloadState.DONE }.map { it.videoId }.toSet()
+        }.getOrDefault(downloaded)
     }
 
     private suspend fun home(): List<MediaItem> = kotlinx.coroutines.coroutineScope {
@@ -79,13 +94,14 @@ class AutoBrowser(private val context: Context) {
         val momentTracks = momentJob.await()
         val trendingTracks = trendingJob.await()
         val forNow = "For right now · ${moment.label}"
+        refreshDownloaded()
         (if (momentTracks.isNotEmpty()) {
-            listOf(playable("moment", moment.title, "${momentTracks.size} songs picked for now", ArtworkProvider.art(context, momentTracks.first().thumbnailUrl), group = forNow)) +
+            listOf(playable("moment", moment.title, "${momentTracks.size} songs picked for now", ArtworkProvider.art(context, momentTracks.first().thumbnailUrl), group = forNow, style = STYLE_GRID)) +
                 momentTracks.take(15).map { song(it, "moment", forNow) }
         } else emptyList()) +
-            recent.map { song(it, "recent", "Recently played") } +
+            recent.map { song(it, "recent", "Recently played", STYLE_GRID) } +
             mixes.map { m ->
-                playable("mix:${m.videoId}:${m.playlistId}", m.title, m.subtitle, ArtworkProvider.art(context, m.thumbnailUrl), group = "Your mixes")
+                playable("mix:${m.videoId}:${m.playlistId}", m.title, m.subtitle, ArtworkProvider.art(context, m.thumbnailUrl), group = "Your mixes", style = STYLE_GRID)
             } +
             picks.take(40).map { song(it, "picks", "Quick picks") } +
             trendingTracks.take(30).map { song(it, "trending", "Trending") }
@@ -142,22 +158,53 @@ class AutoBrowser(private val context: Context) {
             key == "downloads" -> Library.downloads.first().filter { it.state == DownloadState.DONE }.map { it.toTrack() }
             key == "search" -> lastSearch
             key.startsWith("pl:") -> Library.playlistTracks(key.removePrefix("pl:")).first()
+            key.startsWith("col:") || key.startsWith("artist:") -> loaded[key] ?: load(key).also { loaded[key] = it }
             else -> emptyList()
         }
     }.getOrDefault(emptyList()).also { l -> l.forEach(::remember) }
+
+    /** Albums and artists from search results, and "Go to artist" links from Now Playing. */
+    private suspend fun load(key: String): List<Track> = withTimeoutOrNull(15_000) {
+        runCatching {
+            if (key.startsWith("artist:")) {
+                val name = key.removePrefix("artist:")
+                YouTubeMusic.searchSongs(name).take(MAX)
+            } else {
+                val c = collections[key] ?: return@runCatching emptyList()
+                if (c.type == CollectionType.ARTIST) Browse.artist(c.url).songs else Browse.playlist(c.url, MAX).tracks
+            }
+        }.getOrDefault(emptyList())
+    }.orEmpty()
 
     // ---------- Search ----------
 
     suspend fun search(query: String): List<Track> {
         searches[query]?.let { lastSearch = it; return it }
-        val results = runCatching { YouTubeMusic.searchSongs(query) }.getOrDefault(emptyList()).take(40)
+        val (results, extra) = kotlinx.coroutines.coroutineScope {
+            val albums = async { withTimeoutOrNull(8_000) { runCatching { Browse.searchCollections(query, CollectionType.ALBUM) }.getOrNull() }.orEmpty().take(6) }
+            val artists = async { withTimeoutOrNull(8_000) { runCatching { Browse.searchCollections(query, CollectionType.ARTIST) }.getOrNull() }.orEmpty().take(4) }
+            val songs = runCatching { YouTubeMusic.searchSongs(query) }.getOrDefault(emptyList()).take(40)
+            songs to (artists.await() + albums.await())
+        }
         results.forEach(::remember)
+        searchCollections[query] = extra
         searches[query] = results
         lastSearch = results
         return results
     }
 
-    fun searchItems(query: String): List<MediaItem> = (searches[query] ?: emptyList()).map { song(it, "search") }
+    /** Search results in groups: Songs first, then Artists and Albums as folders. */
+    fun searchItems(query: String): List<MediaItem> =
+        (searches[query] ?: emptyList()).map { song(it, "search", "Songs") } +
+            searchCollections[query].orEmpty().map { c ->
+                val id = "col:" + Integer.toHexString(c.url.hashCode())
+                collections[id] = c
+                val artist = c.type == CollectionType.ARTIST
+                folder(
+                    id, c.title, c.subtitle.ifBlank { null }, ArtworkProvider.art(context, c.thumbnailUrl),
+                    group = if (artist) "Artists" else "Albums", childStyle = STYLE_LIST,
+                )
+            }
 
     // ---------- Turning a tapped item (or a voice request) into a queue ----------
 
@@ -245,8 +292,13 @@ class AutoBrowser(private val context: Context) {
 
     // ---------- Item builders ----------
 
-    private fun song(t: Track, list: String, group: String? = null): MediaItem {
+    private fun song(t: Track, list: String, group: String? = null, style: Int? = null): MediaItem {
         remember(t)
+        val extras = Bundle().apply {
+            group?.let { putString(GROUP_TITLE, it) }
+            style?.let { putInt(SINGLE_ITEM_HINT, it) }
+            if (t.videoId in downloaded) putLong(DOWNLOAD_STATUS, STATUS_DOWNLOADED)
+        }
         return MediaItem.Builder()
             .setMediaId("t|$list|${t.videoId}")
             .setMediaMetadata(
@@ -256,19 +308,22 @@ class AutoBrowser(private val context: Context) {
                     .setDurationMs(if (t.durationSec > 0) t.durationSec * 1000 else null)
                     .setIsPlayable(true).setIsBrowsable(false)
                     .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
-                    .setExtras(group?.let { groupExtras(it) })
+                    .setExtras(extras)
                     .build(),
             ).build()
     }
 
-    private fun playable(id: String, title: String, subtitle: String, art: Uri?, group: String? = null) = MediaItem.Builder()
+    private fun playable(id: String, title: String, subtitle: String, art: Uri?, group: String? = null, style: Int? = null) = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
             MediaMetadata.Builder()
                 .setTitle(title).setSubtitle(subtitle).setArtist(subtitle).setArtworkUri(art)
                 .setIsPlayable(true).setIsBrowsable(false)
                 .setMediaType(MediaMetadata.MEDIA_TYPE_PLAYLIST)
-                .setExtras(group?.let { groupExtras(it) })
+                .setExtras(Bundle().apply {
+                    group?.let { putString(GROUP_TITLE, it) }
+                    style?.let { putInt(SINGLE_ITEM_HINT, it) }
+                })
                 .build(),
         ).build()
 
@@ -290,8 +345,6 @@ class AutoBrowser(private val context: Context) {
                 .build(),
         ).build()
 
-    private fun groupExtras(title: String) = Bundle().apply { putString(GROUP_TITLE, title) }
-
     companion object {
         const val ROOT = "root"
         private const val MAX = 100
@@ -301,5 +354,12 @@ class AutoBrowser(private val context: Context) {
         private const val GROUP_TITLE = "android.media.browse.CONTENT_STYLE_GROUP_TITLE_HINT"
         private const val STYLE_LIST = 1
         private const val STYLE_GRID = 2
+        private const val SINGLE_ITEM_HINT = "android.media.browse.CONTENT_STYLE_SINGLE_ITEM_HINT"
+        private const val DOWNLOAD_STATUS = "android.media.extra.DOWNLOAD_STATUS"
+        private const val STATUS_DOWNLOADED = 2L
+
+        /** Now Playing "Go to artist" link (shown by head units that support content links). */
+        const val SUBTITLE_LINK = "androidx.media.MediaItem.Extras.KEY_SUBTITLE_LINK_MEDIA_ID"
+        fun artistLink(artist: String) = "artist:" + artist.substringBefore(",").substringBefore(" & ").trim()
     }
 }

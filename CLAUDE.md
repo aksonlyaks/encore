@@ -40,6 +40,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - AI providers only ever receive the user's prompt and the taste-profile text summary — never raw history.
 - Suggestion lists go through `ContentFilter` (`core/youtube`): use `.musicOnly()` on radio/mix/chart/feed results, never on search results.
 - Song genres come from `GenreResolver` (`core/playback`): song/artist cache → iTunes Search → MusicBrainz artist tags → radio-neighbour vote; throttled (Apple ≥4 s apart, paused 2 min after a 403), network failures are not cached as "unknown".
+- Android Auto lyrics: the session player is `CarLyricsPlayer` (a `ForwardingSimpleBasePlayer` over ExoPlayer) that swaps the artist for the current synced lyric line while a car is connected and `CarLyrics` is on. Listeners that need real metadata (history, stats, widgets) must attach to the raw ExoPlayer (`activePlayer`), not `session.player`.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -136,3 +137,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - `GenreResolver`: genre per song mapped onto Encore's 21 genres; backfills `play_events.genre` (genre-mix tags kept)
 - Radio after a search drops songs known to be in a different genre (keeps ≥10); Song info shows Genre; Settings › Sound switch; README privacy table lists Apple and MusicBrainz
 
+
+### v0.9.6 — Android Auto polish and lyrics
+- "Lyrics in car" (off by default): current synced line replaces the artist on Now Playing (`CarLyricsPlayer`); car-only Lyrics button; Settings › Sound switch
+- Home tiles (For right now, Recently played, Your mixes); search grouped Songs/Artists/Albums with browsable album/artist folders; download badges; button order Like, Radio, Shuffle, Repeat; "Go to artist" subtitle link

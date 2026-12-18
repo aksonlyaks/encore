@@ -1,0 +1,6 @@
+Android Auto:
+• Lyrics in car (off by default): the current synced lyric line shows on the Now Playing screen; toggle it with the car's Lyrics button or Settings › Sound
+• Home uses tiles for For right now, Recently played and Your mixes
+• Search results grouped into Songs, Artists and Albums
+• Downloaded songs show a download badge
+• Like and Radio buttons come first; "Go to artist" link on supported head units

@@ -17,6 +17,11 @@ fun Track.toMediaItem(): MediaItem = MediaItem.Builder()
             .setIsPlayable(true)
             .setIsBrowsable(false)
             .setMediaType(MediaMetadata.MEDIA_TYPE_MUSIC)
+            .apply {
+                if (artist.isNotBlank()) setExtras(android.os.Bundle().apply {
+                    putString(AutoBrowser.SUBTITLE_LINK, AutoBrowser.artistLink(artist))
+                })
+            }
             .build(),
     )
     .build()

@@ -209,6 +209,14 @@ fun SoundScreen(onBack: () -> Unit) {
             )
         }
         item {
+            val carLyrics by dev.abhi.riff.playback.CarLyrics.enabled.collectAsState()
+            SwitchRow(
+                "Lyrics in car",
+                "Shows the current lyric line on Android Auto's Now Playing screen, in place of the artist. Only for songs with synced lyrics. Reading while driving is distracting, so this is off by default.",
+                carLyrics, dev.abhi.riff.playback.CarLyrics::setEnabled,
+            )
+        }
+        item {
             val hide by dev.abhi.riff.youtube.ContentFilter.enabled.collectAsState()
             SwitchRow(
                 "Hide non-music & kids content",

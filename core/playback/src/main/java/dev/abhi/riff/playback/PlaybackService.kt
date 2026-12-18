@@ -48,6 +48,7 @@ class PlaybackService : MediaLibraryService() {
     private var autoBrowser: AutoBrowser? = null
     private var queueStore: QueueStore? = null
     private var playStats: PlayStats? = null
+    private var carLyrics: CarLyricsPlayer? = null
     /** Android Auto controllers currently connected (the car head unit). */
     private val carControllers = java.util.Collections.synchronizedSet(HashSet<String>())
 
@@ -71,6 +72,8 @@ class PlaybackService : MediaLibraryService() {
         SponsorBlock.init(this)
         dev.abhi.riff.youtube.ContentFilter.init(this) // Android Auto may start the service without the app
         GenreResolver.init(this)
+        CarLyrics.init(this)
+        dev.abhi.riff.youtube.LyricsRepo.init(filesDir)
         skipper = SegmentSkipper(player, scope).also { it.start() }
         recovery = PlaybackRecovery(this, player, scope).also { it.start() }
         // Resolve and buffer the next song early so transitions are gapless even when streaming.
@@ -93,6 +96,9 @@ class PlaybackService : MediaLibraryService() {
             }
         })
         scope.launch { runCatching { Library.likedIds.collect { refreshButtons() } } }
+        scope.launch { CarLyrics.enabled.collect { refreshButtons() } }
+        // The session sees a thin wrapper that can put the current lyric line on the car's screen.
+        val sessionPlayer = CarLyricsPlayer(player, scope).also { carLyrics = it; it.start() }
 
         val sessionActivity = packageManager.getLaunchIntentForPackage(packageName)?.let {
             PendingIntent.getActivity(
@@ -100,7 +106,7 @@ class PlaybackService : MediaLibraryService() {
             )
         }
 
-        session = MediaLibrarySession.Builder(this, player, LibraryCallback())
+        session = MediaLibrarySession.Builder(this, sessionPlayer, LibraryCallback())
             .apply { sessionActivity?.let(::setSessionActivity) }
             .setBitmapLoader(bitmapLoader!!)
             .build()
@@ -115,7 +121,8 @@ class PlaybackService : MediaLibraryService() {
 
     override fun onDestroy() {
         AudioPipeline.onTrackResolved = null
-        session?.player?.let { RiffWidgets.detach(this, it) }
+        activePlayer?.let { RiffWidgets.detach(this, it) }
+        carLyrics?.stopTicking(); carLyrics = null
         widgetJob?.cancel(); widgetJob = null
         queueStore?.release(); queueStore = null
         playStats?.release(); playStats = null
@@ -156,8 +163,9 @@ class PlaybackService : MediaLibraryService() {
         fun button(icon: Int, name: String, cmd: String) = CommandButton.Builder(icon)
             .setDisplayName(name).setSessionCommand(SessionCommand(cmd, Bundle.EMPTY))
             .setSlots(CommandButton.SLOT_OVERFLOW).build()
-        return ImmutableList.of(
+        val list = mutableListOf(
             button(if (liked) CommandButton.ICON_HEART_FILLED else CommandButton.ICON_HEART_UNFILLED, if (liked) "Unlike" else "Like", CMD_LIKE),
+            button(CommandButton.ICON_RADIO, "Start radio", CMD_RADIO),
             button(if (player.shuffleModeEnabled) CommandButton.ICON_SHUFFLE_ON else CommandButton.ICON_SHUFFLE_OFF, "Shuffle", CMD_SHUFFLE),
             button(
                 when (player.repeatMode) {
@@ -167,8 +175,13 @@ class PlaybackService : MediaLibraryService() {
                 },
                 "Repeat", CMD_REPEAT,
             ),
-            button(CommandButton.ICON_RADIO, "Start radio", CMD_RADIO),
         )
+        // Only offered while a car is connected, so the phone notification stays unchanged.
+        if (carControllers.isNotEmpty()) {
+            val on = CarLyrics.enabled.value
+            list += button(if (on) CommandButton.ICON_SUBTITLES else CommandButton.ICON_SUBTITLES_OFF, if (on) "Lyrics off" else "Lyrics on", CMD_LYRICS)
+        }
+        return ImmutableList.copyOf(list)
     }
 
     private fun refreshButtons() { session?.setMediaButtonPreferences(buttons()) }
@@ -195,9 +208,11 @@ class PlaybackService : MediaLibraryService() {
             if (isCar(controller)) {
                 carControllers += controller.packageName + "#" + controller.uid
                 DriveDetector.setAutoConnected(true)
+                carLyrics?.carConnected = true
+                scope.launch { refreshButtons() }
             }
             val commands = MediaSession.ConnectionResult.DEFAULT_SESSION_AND_LIBRARY_COMMANDS.buildUpon().apply {
-                listOf(CMD_LIKE, CMD_SHUFFLE, CMD_REPEAT, CMD_RADIO).forEach { add(SessionCommand(it, Bundle.EMPTY)) }
+                listOf(CMD_LIKE, CMD_SHUFFLE, CMD_REPEAT, CMD_RADIO, CMD_LYRICS).forEach { add(SessionCommand(it, Bundle.EMPTY)) }
             }.build()
             return MediaSession.ConnectionResult.AcceptedResultBuilder(session)
                 .setAvailableSessionCommands(commands)
@@ -208,7 +223,11 @@ class PlaybackService : MediaLibraryService() {
         override fun onDisconnected(session: MediaSession, controller: MediaSession.ControllerInfo) {
             if (isCar(controller)) {
                 carControllers -= controller.packageName + "#" + controller.uid
-                if (carControllers.isEmpty()) DriveDetector.setAutoConnected(false)
+                if (carControllers.isEmpty()) {
+                    DriveDetector.setAutoConnected(false)
+                    carLyrics?.carConnected = false
+                    scope.launch { refreshButtons() }
+                }
             }
         }
 
@@ -234,6 +253,7 @@ class PlaybackService : MediaLibraryService() {
                     else -> Player.REPEAT_MODE_OFF
                 }
                 CMD_RADIO -> startRadioFromCurrent(player)
+                CMD_LYRICS -> CarLyrics.setEnabled(!CarLyrics.enabled.value)
                 else -> return Futures.immediateFuture(SessionResult(SessionError.ERROR_NOT_SUPPORTED))
             }
             refreshButtons()
@@ -333,6 +353,7 @@ class PlaybackService : MediaLibraryService() {
         private const val CMD_SHUFFLE = "riff.shuffle"
         private const val CMD_REPEAT = "riff.repeat"
         private const val CMD_RADIO = "riff.radio"
+        private const val CMD_LYRICS = "riff.lyrics"
 
         /** The live player while the service runs (same process as the UI and widgets). */
         @Volatile var activePlayer: Player? = null

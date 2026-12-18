@@ -228,6 +228,14 @@ fun RiffRoot(vm: MainViewModel) {
 
         addTarget?.let { AddToPlaylistSheet(it, vm) }
 
+        val importReq by vm.importRequest.collectAsStateWithLifecycle()
+        importReq?.let { prefill ->
+            ImportPlaylistScreen(vm, prefill, onClose = vm::closeImport, onOpenPlaylist = { id ->
+                playerExpanded = false
+                backStack += Route.LibraryPlaylist(id)
+            })
+        }
+
         MaintenanceDialogs(onOpenUpdates = {
             playerExpanded = false
             if (backStack.lastOrNull() != Route.Updates) backStack += Route.Updates

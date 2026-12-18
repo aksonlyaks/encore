@@ -67,12 +67,29 @@ class PlaybackService : MediaLibraryService() {
             .build()
         player.addListener(AutoplayExtender(player, scope))
         player.addListener(HistoryRecorder())
+        player.addListener(object : Player.Listener {
+            private var report: kotlinx.coroutines.Job? = null
+            override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                report?.cancel()
+                val item = mediaItem?.takeIf { it.mediaId.isNotBlank() } ?: return
+                // After 10 s of listening, add the song to the account's YouTube history (if switched on).
+                report = scope.launch {
+                    kotlinx.coroutines.delay(10_000)
+                    if (player.currentMediaItem?.mediaId == item.mediaId && player.isPlaying) {
+                        dev.abhi.riff.account.TvPersonal.reportPlay(item.mediaId, item.mediaMetadata.title?.toString().orEmpty())
+                    }
+                }
+            }
+        })
         effects = AudioEffectsController(this, player, scope).also { it.start() }
         fader = PlaybackFader(player, effects!!, scope).also { it.start() }
         SponsorBlock.init(this)
         dev.abhi.riff.youtube.ContentFilter.init(this) // Android Auto may start the service without the app
         GenreResolver.init(this)
         CarLyrics.init(this)
+        dev.abhi.riff.account.TvPersonal.init(this)
+        Signals.install()
+        Browse.personalRadio = { id -> dev.abhi.riff.account.TvPersonal.radio(id) }
         dev.abhi.riff.youtube.LyricsRepo.init(filesDir)
         skipper = SegmentSkipper(player, scope).also { it.start() }
         recovery = PlaybackRecovery(this, player, scope).also { it.start() }
@@ -150,7 +167,11 @@ class PlaybackService : MediaLibraryService() {
     private class HistoryRecorder : Player.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_PLAYLIST_CHANGED && mediaItem == null) return
-            mediaItem?.takeIf { it.mediaId.isNotBlank() }?.let { Library.recordPlay(it.toTrack()) }
+            mediaItem?.takeIf { it.mediaId.isNotBlank() }?.let {
+                val t = it.toTrack()
+                Library.recordPlay(t)
+                Browse.rememberSeed(t)
+            }
         }
     }
 

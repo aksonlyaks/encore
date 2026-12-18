@@ -23,6 +23,7 @@ import dev.abhi.riff.youtube.PlaylistDetail
 import dev.abhi.riff.youtube.Track
 import dev.abhi.riff.youtube.Lyrics
 import dev.abhi.riff.youtube.LyricsRepo
+import dev.abhi.riff.playback.PlaylistImport
 import dev.abhi.riff.youtube.YouTubeMusic
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.collectLatest
@@ -122,6 +123,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private val _home = MutableStateFlow(HomeUiState())
     val home: StateFlow<HomeUiState> = _home.asStateFlow()
+
+    // Library › For you, and Home language playlists.
+    private val _forYou = MutableStateFlow<List<dev.abhi.riff.playback.ForYou.Smart>>(emptyList())
+    val forYou: StateFlow<List<dev.abhi.riff.playback.ForYou.Smart>> = _forYou.asStateFlow()
+    private val _languages = MutableStateFlow<List<String>>(emptyList())
+    val languages: StateFlow<List<String>> = _languages.asStateFlow()
+    private val _editorial = MutableStateFlow<Map<String, List<MusicCollection>>>(emptyMap())
+    val editorial: StateFlow<Map<String, List<MusicCollection>>> = _editorial.asStateFlow()
 
     private val _toast = MutableStateFlow<String?>(null)
     val toast: StateFlow<String?> = _toast.asStateFlow()
@@ -237,6 +246,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun refreshHome() {
         viewModelScope.launch {
+            loadEditorial()
             _home.update { it.copy(loading = true, error = null, shelfDone = emptySet(), trendingRegion = homePrefs.getString("trending", "IN") ?: "IN") }
             loadMoment(dev.abhi.riff.playback.Moment.now(dev.abhi.riff.playback.DriveDetector.driving.value))
             launch {
@@ -288,6 +298,58 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                 }
                 .onFailure { _home.update { it.copy(loadingMore = false, feedNext = null) } }
+        }
+    }
+
+    /** Import playlist screen: null = closed, else text to start with (a shared link, or ""). */
+    private val _importRequest = MutableStateFlow<String?>(null)
+    val importRequest: StateFlow<String?> = _importRequest.asStateFlow()
+
+    fun openImport(prefill: String = "") {
+        val busy = PlaylistImport.state.value.let { it is PlaylistImport.State.Reading || it is PlaylistImport.State.Matching }
+        if (!busy && prefill.isNotBlank()) PlaylistImport.reset()
+        _importRequest.value = prefill
+    }
+
+    fun closeImport() {
+        _importRequest.value = null
+        val s = PlaylistImport.state.value
+        if (s is PlaylistImport.State.Saved || s is PlaylistImport.State.Failed) PlaylistImport.reset()
+    }
+
+    fun startImport(text: String) { viewModelScope.launch { PlaylistImport.start(text) } }
+
+    fun saveImport(name: String) { viewModelScope.launch { PlaylistImport.save(name) } }
+
+    fun loadForYou() {
+        viewModelScope.launch { _forYou.value = runCatching { dev.abhi.riff.playback.ForYou.lists() }.getOrDefault(emptyList()) }
+    }
+
+    fun playSmart(id: String) {
+        viewModelScope.launch {
+            val tracks = runCatching { dev.abhi.riff.playback.ForYou.tracks(id) }.getOrDefault(emptyList())
+            if (tracks.isNotEmpty()) play(tracks, 0, shuffle = false) else _toast.value = "Couldn't build this mix right now"
+        }
+    }
+
+    fun toggleLanguage(language: String) {
+        val now = _languages.value.let { if (language in it) it - language else it + language }
+        _languages.value = now
+        homePrefs.edit().putString("languages", now.joinToString(",")).apply()
+        loadEditorial()
+    }
+
+    private fun loadEditorial() {
+        if (_languages.value.isEmpty()) {
+            _languages.value = (homePrefs.getString("languages", null) ?: "Hindi,Punjabi,English").split(",").filter { it.isNotBlank() }
+        }
+        val langs = _languages.value
+        _editorial.update { m -> m.filterKeys { it in langs } }
+        langs.filter { it !in _editorial.value }.forEach { lang ->
+            viewModelScope.launch {
+                val lists = runCatching { dev.abhi.riff.youtube.Editorial.playlists(lang) }.getOrDefault(emptyList())
+                if (lists.isNotEmpty() && lang in _languages.value) _editorial.update { it + (lang to lists) }
+            }
         }
     }
 

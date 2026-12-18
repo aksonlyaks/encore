@@ -94,7 +94,7 @@ class PlayStats(private val player: Player) : Player.Listener {
             genre = genre ?: GenreResolver.cached(id),
         )
         currentId = null
-        Library.scope.launch { runCatching { Library.dao.insertPlayEvent(event) } }
+        Library.scope.launch { runCatching { Library.dao.insertPlayEvent(event) }; Signals.refresh(force = true) }
     }
 
     private fun now() = System.currentTimeMillis()

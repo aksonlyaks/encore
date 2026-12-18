@@ -209,6 +209,16 @@ fun SoundScreen(onBack: () -> Unit) {
             )
         }
         item {
+            val personal by dev.abhi.riff.account.TvPersonal.enabled.collectAsState()
+            val last by dev.abhi.riff.account.TvPersonal.lastReport.collectAsState()
+            SwitchRow(
+                "Use my YouTube account for recommendations",
+                "When signed in: songs you play for 10 s or more are added to your YouTube history, and radio asks your account for its personal mix, so YouTube's suggestions learn your taste like the official app. Off: nothing is sent to your account." +
+                    (last?.let { "\n$it" } ?: ""),
+                personal, dev.abhi.riff.account.TvPersonal::setEnabled,
+            )
+        }
+        item {
             val carLyrics by dev.abhi.riff.playback.CarLyrics.enabled.collectAsState()
             SwitchRow(
                 "Lyrics in car",

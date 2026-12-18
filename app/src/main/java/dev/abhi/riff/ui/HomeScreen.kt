@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.foundation.layout.size
@@ -41,6 +43,7 @@ import dev.abhi.riff.MainViewModel
 import dev.abhi.riff.account.FeedItem
 import dev.abhi.riff.youtube.CollectionType
 import dev.abhi.riff.youtube.MusicCollection
+import dev.abhi.riff.ui.RiffGreen
 import java.time.LocalTime
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -55,6 +58,8 @@ fun HomeScreen(
 ) {
     val recent by vm.recent.collectAsStateWithLifecycle()
     val home by vm.home.collectAsStateWithLifecycle()
+    val languages by vm.languages.collectAsStateWithLifecycle()
+    val editorial by vm.editorial.collectAsStateWithLifecycle()
     val player by vm.player.state.collectAsStateWithLifecycle()
     val current = player.nowPlaying?.mediaId
     var quickShown by rememberSaveable { mutableIntStateOf(10) }
@@ -128,6 +133,35 @@ fun HomeScreen(
 
         item(key = "genres-h") { SectionHeader("Browse genres") }
         item(key = "genres") { GenreTiles { onOpenGenre(it.id) } }
+
+        item(key = "lang-h") { SectionHeader("Playlists in your languages") }
+        item(key = "lang-chips") {
+            LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                items(dev.abhi.riff.youtube.Editorial.languages, key = { "lang-$it" }) { lang ->
+                    androidx.compose.material3.FilterChip(
+                        selected = lang in languages,
+                        onClick = { vm.toggleLanguage(lang) },
+                        label = { Text(lang) },
+                        colors = androidx.compose.material3.FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = RiffGreen, selectedLabelColor = Color.Black,
+                        ),
+                    )
+                }
+            }
+        }
+        languages.forEach { lang ->
+            val lists = editorial[lang].orEmpty()
+            if (lists.isNotEmpty()) {
+                item(key = "ed-h-$lang") { SectionHeader("Top $lang playlists") }
+                item(key = "ed-r-$lang") {
+                    LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                        items(lists, key = { "ed-$lang-" + it.url }) { c ->
+                            ShelfCard(c.title, c.subtitle, c.thumbnailUrl) { onOpen(c) }
+                        }
+                    }
+                }
+            }
+        }
 
         if (home.newReleases.isNotEmpty()) {
             item(key = "new-h") { SectionHeader("New releases") }

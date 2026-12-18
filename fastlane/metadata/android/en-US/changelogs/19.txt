@@ -1,0 +1,5 @@
+• Import playlists from JioSaavn, Spotify, Gaana, Apple Music or a pasted song list — share the link to Encore
+• Library › For you: Daily Mixes, On repeat, Most played, Forgotten favourites
+• Home: playlists in your languages (Hindi, Punjabi, Tamil, Telugu…)
+• Radio prefers the original version of a song, drops duplicates, and learns from skips
+• Optional: let YouTube learn from your plays for personal radio (Settings › Sound)

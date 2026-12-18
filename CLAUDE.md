@@ -41,6 +41,9 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Suggestion lists go through `ContentFilter` (`core/youtube`): use `.musicOnly()` on radio/mix/chart/feed results, never on search results.
 - Song genres come from `GenreResolver` (`core/playback`): song/artist cache → iTunes Search → MusicBrainz artist tags → radio-neighbour vote; throttled (Apple ≥4 s apart, paused 2 min after a 403), network failures are not cached as "unknown".
 - Android Auto lyrics: the session player is `CarLyricsPlayer` (a `ForwardingSimpleBasePlayer` over ExoPlayer) that swaps the artist for the current synced lyric line while a car is connected and `CarLyrics` is on. Listeners that need real metadata (history, stats, widgets) must attach to the raw ExoPlayer (`activePlayer`), not `session.player`.
+- Suggestions pipeline (`Browse.polish`): `musicOnly()` → `Versions.clean` (original over covers/live/slowed edits, one upload per song) → `Signals.rerank` (skips/likes from `play_events`). `Browse.personalRadio` (signed-in TV `next`, via `TvPersonal`) is tried first when the user enabled it.
+- `TvPersonal` (core/account): opt-in; reports plays to YouTube history through the TV `player` response's `videostatsPlaybackUrl` (+ `ver=2&cpn=…`), and reads personal radio from TV `next` (only tiles whose watchEndpoint playlistId starts with `RD`). Untested against a live account from the build sandbox — Settings shows the last report result.
+- `PlaylistImport` (core/playback): JioSaavn `api.php?__call=webapi.get&token=…`, Spotify embed page `__NEXT_DATA__` `trackList`, schema.org `ld+json` (Gaana, Apple Music), YouTube via `Browse.playlist`; matched on YouTube Music by title words + artist + length (±4 s). Share intent `ACTION_SEND text/plain` opens it.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -141,3 +144,10 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 ### v0.9.6 — Android Auto polish and lyrics
 - "Lyrics in car" (off by default): current synced line replaces the artist on Now Playing (`CarLyricsPlayer`); car-only Lyrics button; Settings › Sound switch
 - Home tiles (For right now, Recently played, Your mixes); search grouped Songs/Artists/Albums with browsable album/artist folders; download badges; button order Like, Radio, Shuffle, Repeat; "Go to artist" subtitle link
+
+### v0.9.7 — Closing the gap with Spotify / JioSaavn
+- Opt-in YouTube history reporting and signed-in personal radio (`TvPersonal`); Settings › Sound switch with last-report status
+- `Versions` (original-version preference, de-duplication; unit-tested) and `Signals` (skip/like re-ranking) on every radio page
+- Library › For you (`ForYou`): Daily Mixes per top artist, On repeat, Most played, Forgotten favourites
+- Home language chips + "Top <language> playlists" rows (`Editorial`)
+- Import playlist (`PlaylistImport`, `ImportScreen`): JioSaavn, Spotify, Gaana, Apple Music, YouTube, pasted lists; share-to-Encore; review ✓/?/✗ and pick versions

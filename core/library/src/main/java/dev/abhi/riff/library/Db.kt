@@ -89,6 +89,8 @@ data class TrackCount(
     fun toTrack() = Track(videoId, title, artist, durationSec, thumbnailUrl)
 }
 
+data class SongSignal(val videoId: String, val skips: Int, val plays: Int)
+
 data class ArtistCount(val artist: String, val plays: Int, val skips: Int, val listenedMs: Long, val thumbnailUrl: String?)
 
 data class LabelCount(val label: String, val plays: Int)
@@ -351,6 +353,13 @@ interface LibraryDao {
            GROUP BY t.videoId HAVING plays >= :minPlays AND lastPlayed < :before ORDER BY plays DESC LIMIT :limit""",
     )
     suspend fun forgotten(before: Long, minPlays: Int, limit: Int): List<TrackCount>
+
+    /** Per-song skips and plays since [since], for re-ranking suggestions. */
+    @Query(
+        """SELECT videoId, SUM(skipped) AS skips, SUM(CASE WHEN skipped = 0 THEN 1 ELSE 0 END) AS plays
+           FROM play_events WHERE playedAt >= :since GROUP BY videoId""",
+    )
+    suspend fun songSignals(since: Long): List<SongSignal>
 
     @Query("SELECT COUNT(*) FROM play_events") fun playEventCount(): Flow<Int>
 

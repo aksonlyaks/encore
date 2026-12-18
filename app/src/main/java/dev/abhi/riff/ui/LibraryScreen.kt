@@ -92,7 +92,7 @@ import dev.abhi.riff.account.SignInStep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class LibraryTab(val label: String) { Liked("Liked songs"), Playlists("Playlists"), Downloads("Downloads"), History("History") }
+private enum class LibraryTab(val label: String) { ForYou("For you"), Liked("Liked songs"), Playlists("Playlists"), Downloads("Downloads"), History("History") }
 
 @Composable
 fun LibraryScreen(
@@ -111,7 +111,9 @@ fun LibraryScreen(
     val downloads by vm.downloads.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val waitingForWifi by Downloads.waitingForWifi.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(LibraryTab.Liked) }
+    var tab by rememberSaveable { mutableStateOf(LibraryTab.ForYou) }
+    val forYou by vm.forYou.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { vm.loadForYou() }
     var creating by remember { mutableStateOf(false) }
 
     val step = signIn
@@ -170,6 +172,22 @@ fun LibraryScreen(
             }
         }
         when (tab) {
+            LibraryTab.ForYou -> {
+                if (forYou.isEmpty()) item { EmptyNote("Play some music and your mixes appear here: Daily Mixes, On repeat, Most played and Forgotten favourites.") }
+                items(forYou, key = { "fy-" + it.id }) { m ->
+                    Row(
+                        Modifier.fillMaxWidth().clickable { vm.playSmart(m.id) }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Artwork(m.thumbnailUrl, 56.dp)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(m.title, color = Color.White, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(m.subtitle, color = RiffMuted, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
             LibraryTab.Liked -> {
                 item {
                     TrackListHeader(
@@ -196,6 +214,21 @@ fun LibraryScreen(
                         }
                         Spacer(Modifier.width(12.dp))
                         Text("Create playlist", color = Color.White, fontWeight = FontWeight.Medium)
+                    }
+                }
+                item {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { vm.openImport() }.padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Box(Modifier.size(56.dp).background(RiffSurface, RoundedCornerShape(4.dp)), contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Sync, null, tint = Color.White)
+                        }
+                        Spacer(Modifier.width(12.dp))
+                        Column {
+                            Text("Import playlist", color = Color.White, fontWeight = FontWeight.Medium)
+                            Text("From JioSaavn, Spotify, Gaana, Apple Music or a song list", color = RiffMuted, style = MaterialTheme.typography.bodySmall)
+                        }
                     }
                 }
                 items(playlists, key = { it.id }) { p ->

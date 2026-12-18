@@ -25,6 +25,22 @@ object Browse {
 
     @Volatile var activeRadio: Radio? = null
 
+    /** Signed-in radio from the account's own YouTube recommendations; null result = fall back. */
+    @Volatile var personalRadio: (suspend (videoId: String) -> List<Track>?)? = null
+
+    /** Re-orders suggestions with the listener's own signals (skips, likes); set by the playback module. */
+    @Volatile var reranker: ((List<Track>) -> List<Track>)? = null
+
+    /** Seeds by video ID, so later radio pages know which variants and duplicates to drop. */
+    private val seeds = java.util.concurrent.ConcurrentHashMap<String, Track>()
+    fun rememberSeed(t: Track) { seeds[t.videoId] = t }
+
+    private fun polish(list: List<Track>, seedId: String?): List<Track> {
+        val seed = seedId?.let { seeds[it] ?: list.firstOrNull { t -> t.videoId == it } }
+        val cleaned = Versions.clean(list, seed)
+        return reranker?.let { r -> runCatching { r(cleaned) }.getOrNull() } ?: cleaned
+    }
+
     /** Starts a radio seeded by [videoId] and makes it the one that feeds the queue. */
     suspend fun startRadio(videoId: String): List<Track> {
         val (tracks, radio) = fetchRadio(videoId)
@@ -36,7 +52,7 @@ object Browse {
     suspend fun startMix(videoId: String, playlistId: String): List<Track> = withContext(Dispatchers.IO) {
         val url = "https://www.youtube.com/watch?v=$videoId&list=$playlistId"
         val info = PlaylistInfo.getInfo(service, url)
-        val tracks = info.relatedItems.mapNotNull { it.toTrack() }.musicOnly()
+        val tracks = polish(info.relatedItems.mapNotNull { it.toTrack() }.musicOnly(), videoId)
         if (tracks.isEmpty()) return@withContext startRadio(videoId)
         activeRadio = Radio(videoId, url, info.nextPage)
         tracks
@@ -47,6 +63,21 @@ object Browse {
 
     /** YouTube Music mixes (RDAMVM) first, regular YouTube mixes (RD) as a fallback. */
     private suspend fun fetchRadio(videoId: String): Pair<List<Track>, Radio> = withContext(Dispatchers.IO) {
+        personalRadio?.let { p ->
+            val mine = runCatching { kotlinx.coroutines.withTimeoutOrNull(8_000) { p(videoId) } }.getOrNull()
+                ?.musicOnly()?.let { polish(it, videoId) }
+            // Signed-in list first; the public radio still provides endless continuation pages.
+            if (mine != null && mine.size >= 10) {
+                val more = runCatching { publicRadio(videoId) }.getOrNull()
+                val ids = mine.mapTo(HashSet()) { it.videoId }
+                return@withContext (mine + more?.first.orEmpty().filter { it.videoId !in ids }) to
+                    (more?.second ?: Radio(videoId, "https://www.youtube.com/watch?v=$videoId&list=RDAMVM$videoId", null))
+            }
+        }
+        publicRadio(videoId)
+    }
+
+    private suspend fun publicRadio(videoId: String): Pair<List<Track>, Radio> = withContext(Dispatchers.IO) {
         val urls = listOf(
             "https://www.youtube.com/watch?v=$videoId&list=RDAMVM$videoId",
             "https://www.youtube.com/watch?v=$videoId&list=RD$videoId",
@@ -55,7 +86,7 @@ object Browse {
         for (url in urls) {
             val info = runCatching { PlaylistInfo.getInfo(service, url) }
                 .onFailure { lastError = it }.getOrNull() ?: continue
-            val tracks = info.relatedItems.mapNotNull { it.toTrack() }.musicOnly()
+            val tracks = polish(info.relatedItems.mapNotNull { it.toTrack() }.musicOnly(), videoId)
             if (tracks.isEmpty()) continue
             return@withContext tracks to Radio(videoId, url, info.nextPage)
         }
@@ -68,7 +99,7 @@ object Browse {
         val page = radio.nextPage ?: return@withContext emptyList()
         val more = PlaylistInfo.getMoreItems(service, radio.url, page)
         activeRadio = radio.copy(nextPage = more.nextPage)
-        more.items.mapNotNull { it.toTrack() }.musicOnly()
+        polish(more.items.mapNotNull { it.toTrack() }.musicOnly(), radio.seedVideoId)
     }
 
     // ---------- Charts ----------

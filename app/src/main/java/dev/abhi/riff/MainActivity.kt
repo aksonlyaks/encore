@@ -35,6 +35,11 @@ class MainActivity : ComponentActivity() {
 
     /** Widget taps carry "open_player" so the full player opens instead of Home. */
     private fun handle(intent: Intent?) {
+        // "Share" from JioSaavn, Spotify, Gaana… → Import playlist.
+        if (intent?.action == Intent.ACTION_SEND) {
+            intent.getStringExtra(Intent.EXTRA_TEXT)?.takeIf { dev.abhi.riff.playback.PlaylistImport.looksImportable(it) }?.let(viewModel::openImport)
+            intent.action = null
+        }
         if (intent?.getBooleanExtra("open_player", false) == true) {
             viewModel.requestOpenPlayer()
             intent.removeExtra("open_player")

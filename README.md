@@ -29,12 +29,17 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 - Home feed from your YouTube Music account, with rows that keep loading as you scroll
 - "For right now" mixes for morning, afternoon, evening, late night and driving
 - Trending (India / Global), New releases, Quick picks and 21 genre mixes
+- Playlists in your languages (Hindi, Punjabi, Tamil, Telugu and more) on Home
+- Radio picks the original version of each song (not covers, live or "slowed + reverb" edits) and learns from the songs you skip
+- Optional: let YouTube learn from what you play in Encore, so its suggestions and radio become personal
 - AI mixes from a text prompt — on-device by default, or Gemini / Claude with your own key
 
 **Your library**
 - Sign in with Google the way a smart TV does (approve a code at google.com/device — Encore never sees your password)
 - Liked songs and playlists synced from YouTube; likes sync both ways
 - Your own editable playlists; works offline and signed out
+- Import playlists from JioSaavn, Spotify, Gaana, Apple Music or a pasted song list (share the link to Encore)
+- For you: Daily Mixes, On repeat, Most played and Forgotten favourites
 - Downloads for offline listening, with pause / resume and Wi-Fi-only option
 - Listening stats: top songs, artists and genres, listening by hour, streaks and "you used to love"
 
@@ -44,7 +49,7 @@ A Spotify-style YouTube Music player for Android, with Android Auto support. Bui
 - Works with Dolby, Wavelet and phone sound effects
 
 **Everywhere**
-- Android Auto: Home, Library, Genres and Radio tabs, voice search ("Hey Google, play … on Encore"), resume where you left off
+- Android Auto: Home, Library, Genres and Radio tabs, grouped search, voice search ("Hey Google, play … on Encore"), resume where you left off, optional lyric line on the Now Playing screen
 - Home-screen widgets (large and compact) and an optional full-screen lock-screen player
 - In-app updates from GitHub releases and on-device crash logs
 
@@ -81,6 +86,8 @@ Encore has **no account of its own, no analytics, no ads and no tracking**. Ever
 | Service | When | What is sent |
 |---|---|---|
 | YouTube / Google | Searching, browsing, playing, syncing | The requests a YouTube client normally makes; if signed in, your Google account token |
+| YouTube history (your Google account) | Only if "Use my YouTube account for recommendations" is on and you are signed in | Each song you play for 10 seconds or more is added to your YouTube watch history; radio asks your account for its personal mix |
+| JioSaavn, Spotify, Gaana, Apple Music | Only when you import a playlist from their link | A request for that public playlist page — no account, nothing about you |
 | SponsorBlock (sponsor.ajay.app) | When a song starts, if skipping is on | The first characters of a hash of the video ID — not the ID itself |
 | Apple iTunes Search (itunes.apple.com) and MusicBrainz (musicbrainz.org) | Finding a song's genre, if "Look up song genres" is on | Song title and artist |
 | LRCLIB (lrclib.net) | When you open lyrics | Song title, artist and length |

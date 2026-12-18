@@ -120,7 +120,7 @@ fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit) {
                         TrackRow(
                             track = track,
                             isCurrent = player.nowPlaying?.mediaId == track.videoId,
-                            onClick = { keyboard?.hide(); vm.play(state.tracks, index) },
+                            onClick = { keyboard?.hide(); vm.playFromSearch(track) },
                             actions = vm.trackActions,
                         )
                     }

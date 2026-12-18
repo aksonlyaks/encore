@@ -82,7 +82,11 @@ object TvMusicFeed {
 
     private fun parseItems(arr: JSONArray): List<FeedItem> = (0 until arr.length()).mapNotNull { i ->
         arr.optJSONObject(i)?.optJSONObject("tileRenderer")?.let(::tile)
-    }.distinctBy { it.title + it.subtitle }
+    }.distinctBy { it.title + it.subtitle }.filter { item ->
+        // Home suggestions: no kids content and no non-music videos (search is never filtered).
+        if (item is FeedItem.Song) dev.abhi.riff.youtube.ContentFilter.allows(item.track)
+        else dev.abhi.riff.youtube.ContentFilter.allowsCollection(item.title, item.subtitle)
+    }
 
     private fun tile(r: JSONObject): FeedItem? {
         val meta = r.optJSONObject("metadata")?.optJSONObject("tileMetadataRenderer")

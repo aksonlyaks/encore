@@ -38,6 +38,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Starting `DownloadService` from the background can be refused — always wrap in `runCatching`; `onTimeout` handles Android 15's 6-hour dataSync cap.
 - Never log or export tokens; crash logs and the debug dump redact them.
 - AI providers only ever receive the user's prompt and the taste-profile text summary — never raw history.
+- Suggestion lists go through `ContentFilter` (`core/youtube`): use `.musicOnly()` on radio/mix/chart/feed results, never on search results.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -125,3 +126,8 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - New release key (RSA 4096) with signing-key rotation from the old key, so it installs over earlier builds and keeps data
 - R8 shrinking and resource shrinking (APK ~4 MB instead of ~27 MB)
 - Fix: a refused MediaController connection no longer crashes the UI
+
+### v0.9.4 — Smarter next song, music-only suggestions
+- A song picked in search plays, then continues with its YouTube Music radio (`playFromSearch` → `PlayerConnection.appendRadio`)
+- `ContentFilter`: hides non-music (podcasts, interviews, reactions, >12 min, <50 s, compilations) and kids content from Home feed, recents, radio/autoplay, genre and moment mixes, Trending, New releases, Android Auto; search untouched; Settings › Sound switch (on by default)
+

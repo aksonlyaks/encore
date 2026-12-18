@@ -74,7 +74,7 @@ object Genres {
                 .awaitAll().flatten()
         }
         val pool = tracks.ifEmpty { YouTubeMusic.searchSongs(genre.queries.first().removeSuffix(" playlist")) }
-        pool.filter { it.durationSec in 60..600 || it.durationSec == 0L }
+        pool.musicOnly().filter { it.durationSec in 60..600 || it.durationSec == 0L }
             .distinctBy { it.videoId }
             .distinctBy { it.title.lowercase().take(24) }
             .shuffled()

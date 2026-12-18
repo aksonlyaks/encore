@@ -1,0 +1,2 @@
+• Songs picked in search now continue with similar songs (their YouTube Music radio) instead of other search results
+• Home, mixes, radio, Trending, New releases and Android Auto hide non-music videos and children's content (search still shows everything; switch in Settings › Sound)

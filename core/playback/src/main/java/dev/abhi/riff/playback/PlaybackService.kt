@@ -69,6 +69,7 @@ class PlaybackService : MediaLibraryService() {
         effects = AudioEffectsController(this, player, scope).also { it.start() }
         fader = PlaybackFader(player, effects!!, scope).also { it.start() }
         SponsorBlock.init(this)
+        dev.abhi.riff.youtube.ContentFilter.init(this) // Android Auto may start the service without the app
         skipper = SegmentSkipper(player, scope).also { it.start() }
         recovery = PlaybackRecovery(this, player, scope).also { it.start() }
         // Resolve and buffer the next song early so transitions are gapless even when streaming.

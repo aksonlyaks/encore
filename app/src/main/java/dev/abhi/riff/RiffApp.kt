@@ -17,6 +17,7 @@ class RiffApp : Application() {
         Library.init(this)
         dev.abhi.riff.playback.Sound.init(this)
         Downloads.init(this)
+        dev.abhi.riff.youtube.ContentFilter.init(this)
         dev.abhi.riff.playback.DriveDetector.init(this)
         AiMix.init(this)
         dev.abhi.riff.playback.LockscreenPlayer.init(this)

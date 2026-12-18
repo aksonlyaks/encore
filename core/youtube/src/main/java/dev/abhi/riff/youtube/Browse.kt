@@ -36,7 +36,7 @@ object Browse {
     suspend fun startMix(videoId: String, playlistId: String): List<Track> = withContext(Dispatchers.IO) {
         val url = "https://www.youtube.com/watch?v=$videoId&list=$playlistId"
         val info = PlaylistInfo.getInfo(service, url)
-        val tracks = info.relatedItems.mapNotNull { it.toTrack() }
+        val tracks = info.relatedItems.mapNotNull { it.toTrack() }.musicOnly()
         if (tracks.isEmpty()) return@withContext startRadio(videoId)
         activeRadio = Radio(videoId, url, info.nextPage)
         tracks
@@ -55,7 +55,7 @@ object Browse {
         for (url in urls) {
             val info = runCatching { PlaylistInfo.getInfo(service, url) }
                 .onFailure { lastError = it }.getOrNull() ?: continue
-            val tracks = info.relatedItems.mapNotNull { it.toTrack() }
+            val tracks = info.relatedItems.mapNotNull { it.toTrack() }.musicOnly()
             if (tracks.isEmpty()) continue
             return@withContext tracks to Radio(videoId, url, info.nextPage)
         }
@@ -68,7 +68,7 @@ object Browse {
         val page = radio.nextPage ?: return@withContext emptyList()
         val more = PlaylistInfo.getMoreItems(service, radio.url, page)
         activeRadio = radio.copy(nextPage = more.nextPage)
-        more.items.mapNotNull { it.toTrack() }
+        more.items.mapNotNull { it.toTrack() }.musicOnly()
     }
 
     // ---------- Charts ----------
@@ -85,7 +85,7 @@ object Browse {
             tracks += more.items.filterIsInstance<StreamInfoItem>().mapNotNull { it.toTrack() }
             next = more.nextPage
         }
-        tracks.distinctBy { it.videoId }
+        tracks.distinctBy { it.videoId }.musicOnly()
     }
 
     /** Videos for [query] uploaded within [maxAgeDays], newest first (for "New releases"). */
@@ -100,6 +100,7 @@ object Browse {
             }
             .sortedByDescending { it.second }
             .map { it.first }
+            .musicOnly()
     }
 
     // ---------- Typed search ----------

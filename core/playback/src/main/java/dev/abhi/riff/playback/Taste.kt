@@ -1,5 +1,6 @@
 package dev.abhi.riff.playback
 
+import dev.abhi.riff.youtube.musicOnly
 import dev.abhi.riff.library.ArtistCount
 import dev.abhi.riff.library.HourCount
 import dev.abhi.riff.library.LabelCount
@@ -163,7 +164,7 @@ object Taste {
         val favs = profile.favouriteArtists.map { it.lowercase() }.toSet()
         val (fromFavs, others) = fresh.partition { it.artist.lowercase() in favs }
         val ordered = interleave(mine.shuffled().take(size / 2), (fromFavs + others.shuffled()))
-        ordered.filter { it.durationSec == 0L || it.durationSec in 90..540 }
+        ordered.musicOnly().filter { it.durationSec == 0L || it.durationSec in 90..540 }
             .distinctBy { it.videoId }.distinctBy { it.title.lowercase().take(24) }.take(size)
     }
 
@@ -203,7 +204,7 @@ object Taste {
     suspend fun moreLike(seed: Track?, exclude: Set<String>, query: String): List<Track> = withContext(Dispatchers.IO) {
         val fromRadio = seed?.let { runCatching { Browse.radioPreview(it.videoId) }.getOrNull() }.orEmpty()
         val list = fromRadio.ifEmpty { runCatching { YouTubeMusic.searchSongs(query) }.getOrDefault(emptyList()) }
-        list.filter { it.videoId !in exclude }
+        list.musicOnly().filter { it.videoId !in exclude }
     }
 
     /** Liked songs, for callers that need the user's own pool. */

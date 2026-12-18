@@ -203,7 +203,11 @@ object Library {
 
     // ---------- History ----------
 
-    fun recent(limit: Int = 30): Flow<List<Track>> = dao.recent(limit).map { l -> l.map { it.toTrack() } }
+    // Recents feed Home, Quick picks and Android Auto, so the content filter applies (re-evaluated when toggled).
+    fun recent(limit: Int = 30): Flow<List<Track>> =
+        kotlinx.coroutines.flow.combine(dao.recent(limit * 2), dev.abhi.riff.youtube.ContentFilter.enabled) { l, _ ->
+            dev.abhi.riff.youtube.ContentFilter.filter(l.map { it.toTrack() }).take(limit)
+        }
     fun history(limit: Int = 500): Flow<List<HistoryWithTrack>> = dao.history(limit)
 
     /** Called by the playback service whenever a song starts. Repeats within 30 s count once. */

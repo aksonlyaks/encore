@@ -95,6 +95,17 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         refresh()
     }
 
+    /** Keeps the current song playing and queues its radio after it (used after a search pick). */
+    suspend fun appendRadio(seed: Track) {
+        val tracks = Browse.startRadio(seed.videoId).filterNot { it.videoId == seed.videoId }
+        val c = controller ?: return
+        // Only if the user is still on that song and hasn't queued other things meanwhile.
+        if (c.currentMediaItem?.mediaId != seed.videoId) return
+        c.removeMediaItems(c.currentMediaItemIndex + 1, c.mediaItemCount)
+        c.addMediaItems(tracks.map { it.toMediaItem() })
+        refresh()
+    }
+
     suspend fun playMix(videoId: String, playlistId: String) {
         val tracks = Browse.startMix(videoId, playlistId)
         playQueue(tracks, 0, fromRadio = true)

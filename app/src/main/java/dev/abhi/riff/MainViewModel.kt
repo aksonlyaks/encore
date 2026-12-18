@@ -443,6 +443,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         player.playQueue(queue, index)
     }
 
+    /**
+     * A song picked in search plays right away, then continues with its YouTube Music radio,
+     * which follows the song's genre and mood (instead of the other search hits, which are
+     * usually other versions of the same song). The radio is filtered, the picked song is not.
+     */
+    fun playFromSearch(track: Track) {
+        dev.abhi.riff.playback.PlayStats.currentGenre = null
+        player.playQueue(listOf(track), 0)
+        viewModelScope.launch {
+            runCatching { player.appendRadio(track) }
+                .onFailure { android.util.Log.w("MainViewModel", "radio after search failed", it) }
+        }
+    }
+
     fun startRadio(track: Track) {
         viewModelScope.launch {
             dev.abhi.riff.playback.PlayStats.currentGenre = null

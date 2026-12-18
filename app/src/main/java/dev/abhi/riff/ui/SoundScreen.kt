@@ -1,5 +1,6 @@
 package dev.abhi.riff.ui
 
+import androidx.compose.runtime.collectAsState
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.media.audiofx.AudioEffect
@@ -199,6 +200,14 @@ fun SoundScreen(onBack: () -> Unit) {
         }
 
         item { SectionHeader("Playback") }
+        item {
+            val hide by dev.abhi.riff.youtube.ContentFilter.enabled.collectAsState()
+            SwitchRow(
+                "Hide non-music & kids content",
+                "Keeps podcasts, interviews, long compilations and children's songs out of Home, mixes, radio and Android Auto. Search still shows everything.",
+                hide, dev.abhi.riff.youtube.ContentFilter::setEnabled,
+            )
+        }
         item {
             SwitchRow(
                 "Skip non-music sections",

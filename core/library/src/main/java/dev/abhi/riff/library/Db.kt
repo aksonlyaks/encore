@@ -300,6 +300,10 @@ interface LibraryDao {
     // ---------- Stats ----------
     @Insert suspend fun insertPlayEvent(e: PlayEventEntity)
 
+    /** Fills in a song's genre on plays recorded before it was known (genre-mix tags are kept). */
+    @Query("UPDATE play_events SET genre = :genre WHERE videoId = :videoId AND genre IS NULL")
+    suspend fun setPlayEventGenre(videoId: String, genre: String)
+
     @Query(
         """SELECT t.videoId, t.title, t.artist, t.durationSec, t.thumbnailUrl,
            SUM(CASE WHEN e.skipped = 0 THEN 1 ELSE 0 END) AS plays, SUM(e.skipped) AS skips,

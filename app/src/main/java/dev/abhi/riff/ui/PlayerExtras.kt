@@ -313,6 +313,11 @@ fun SongInfoSheet(state: PlayerUiState, onDismiss: () -> Unit, onOpenSound: () -
             Text(np.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
             Text(np.artist, color = RiffMuted)
             Spacer(Modifier.height(12.dp))
+            val genreVersion by dev.abhi.riff.playback.GenreResolver.version.collectAsStateWithLifecycle()
+            val genre = remember(np.mediaId, genreVersion) {
+                dev.abhi.riff.playback.GenreResolver.nameOf(dev.abhi.riff.playback.GenreResolver.cached(np.mediaId, np.artist))
+            }
+            InfoRow("Genre", genre ?: "Not known yet")
             InfoRow("Length", formatDuration(state.durationMs))
             InfoRow("Source", a?.tier ?: "—")
             InfoRow("Format", a?.codec ?: "—")

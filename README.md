@@ -82,6 +82,7 @@ Encore has **no account of its own, no analytics, no ads and no tracking**. Ever
 |---|---|---|
 | YouTube / Google | Searching, browsing, playing, syncing | The requests a YouTube client normally makes; if signed in, your Google account token |
 | SponsorBlock (sponsor.ajay.app) | When a song starts, if skipping is on | The first characters of a hash of the video ID — not the ID itself |
+| Apple iTunes Search (itunes.apple.com) and MusicBrainz (musicbrainz.org) | Finding a song's genre, if "Look up song genres" is on | Song title and artist |
 | LRCLIB (lrclib.net) | When you open lyrics | Song title, artist and length |
 | GitHub (api.github.com) | Update checks, if you set a repo | A request for the release list |
 | Google Gemini or Anthropic Claude | Only if you add your own key and make an AI mix | Your prompt and a short text summary of your taste (top artists and genres) — never your full history |

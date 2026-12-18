@@ -97,7 +97,16 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
 
     /** Keeps the current song playing and queues its radio after it (used after a search pick). */
     suspend fun appendRadio(seed: Track) {
-        val tracks = Browse.startRadio(seed.videoId).filterNot { it.videoId == seed.videoId }
+        val radio = Browse.startRadio(seed.videoId).filterNot { it.videoId == seed.videoId }
+        // Keep the radio close to the seed's genre: drop songs already known to be in another genre
+        // (unknown ones stay), as long as enough remain. Their genres are looked up for next time.
+        val G = dev.abhi.riff.playback.GenreResolver
+        val seedGenre = G.resolveNow(seed, radio)
+        val tracks = if (seedGenre == null) radio else {
+            val kept = radio.filter { t -> G.cached(t.videoId, t.artist).let { it == null || it == seedGenre } }
+            if (kept.size >= 10) kept else radio
+        }
+        radio.take(12).forEach(G::request)
         val c = controller ?: return
         // Only if the user is still on that song and hasn't queued other things meanwhile.
         if (c.currentMediaItem?.mediaId != seed.videoId) return

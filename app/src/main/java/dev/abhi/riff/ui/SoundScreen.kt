@@ -201,6 +201,14 @@ fun SoundScreen(onBack: () -> Unit) {
 
         item { SectionHeader("Playback") }
         item {
+            val lookup by dev.abhi.riff.playback.GenreResolver.enabled.collectAsState()
+            SwitchRow(
+                "Look up song genres",
+                "Sends song title and artist to Apple's music catalogue and MusicBrainz to find each song's genre, for stats, mixes and radio. Off: only genre-mix plays get a genre.",
+                lookup, dev.abhi.riff.playback.GenreResolver::setEnabled,
+            )
+        }
+        item {
             val hide by dev.abhi.riff.youtube.ContentFilter.enabled.collectAsState()
             SwitchRow(
                 "Hide non-music & kids content",

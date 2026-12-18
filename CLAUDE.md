@@ -39,6 +39,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Never log or export tokens; crash logs and the debug dump redact them.
 - AI providers only ever receive the user's prompt and the taste-profile text summary — never raw history.
 - Suggestion lists go through `ContentFilter` (`core/youtube`): use `.musicOnly()` on radio/mix/chart/feed results, never on search results.
+- Song genres come from `GenreResolver` (`core/playback`): song/artist cache → iTunes Search → MusicBrainz artist tags → radio-neighbour vote; throttled (Apple ≥4 s apart, paused 2 min after a 403), network failures are not cached as "unknown".
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -130,4 +131,8 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 ### v0.9.4 — Smarter next song, music-only suggestions
 - A song picked in search plays, then continues with its YouTube Music radio (`playFromSearch` → `PlayerConnection.appendRadio`)
 - `ContentFilter`: hides non-music (podcasts, interviews, reactions, >12 min, <50 s, compilations) and kids content from Home feed, recents, radio/autoplay, genre and moment mixes, Trending, New releases, Android Auto; search untouched; Settings › Sound switch (on by default)
+
+### v0.9.5 — Song genres
+- `GenreResolver`: genre per song mapped onto Encore's 21 genres; backfills `play_events.genre` (genre-mix tags kept)
+- Radio after a search drops songs known to be in a different genre (keeps ≥10); Song info shows Genre; Settings › Sound switch; README privacy table lists Apple and MusicBrainz
 

@@ -59,7 +59,16 @@ class PlayStats(private val player: Player) : Player.Listener {
         listened = 0
         playingSince = 0
         duration = 0
-        genre = currentGenre
+        // Genre-mix plays keep the mix's genre; anything else uses the song's own genre (looked up if needed).
+        genre = currentGenre ?: currentId?.let { id -> GenreResolver.cached(id, item?.mediaMetadata?.artist?.toString()) }
+        if (genre == null && item != null && currentId != null) {
+            GenreResolver.request(
+                dev.abhi.riff.youtube.Track(
+                    currentId!!, item.mediaMetadata.title?.toString().orEmpty(),
+                    item.mediaMetadata.artist?.toString().orEmpty(), 0, null,
+                ),
+            )
+        }
         drivingSeen = DriveDetector.driving.value
     }
 
@@ -81,7 +90,8 @@ class PlayStats(private val player: Player) : Player.Listener {
         val hour = Calendar.getInstance().apply { timeInMillis = startedAt }.get(Calendar.HOUR_OF_DAY)
         val event = PlayEventEntity(
             videoId = id, playedAt = startedAt, listenedMs = listened, durationMs = dur,
-            skipped = skipped, completed = completed, hour = hour, driving = drivingSeen, genre = genre,
+            skipped = skipped, completed = completed, hour = hour, driving = drivingSeen,
+            genre = genre ?: GenreResolver.cached(id),
         )
         currentId = null
         Library.scope.launch { runCatching { Library.dao.insertPlayEvent(event) } }

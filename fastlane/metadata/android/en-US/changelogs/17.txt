@@ -1,0 +1,3 @@
+• Encore now finds each song's genre (Apple Music catalogue, MusicBrainz, or similar songs), so stats, mixes and Song info show genres for everything you play
+• Radio started from search stays closer to the song's genre
+• New switch: Settings › Sound › Look up song genres

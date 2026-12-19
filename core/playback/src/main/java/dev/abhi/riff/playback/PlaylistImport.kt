@@ -136,6 +136,7 @@ object PlaylistImport {
         val token = path.last()
         val type = when {
             path.firstOrNull() == "album" -> "album"
+            "mix" in path -> "mix"
             else -> "playlist"
         }
         val songs = mutableListOf<Source>()
@@ -158,6 +159,12 @@ object PlaylistImport {
             val count = json.optString("list_count").toIntOrNull() ?: songs.size
             if (list.length() == 0 || songs.size >= count || type == "album") break
             page++
+        }
+        if (songs.isEmpty() && type == "mix") {
+            error(
+                "JioSaavn makes Daily Mixes and other personal mixes for your account only, so they can't be read from a link. " +
+                    "In JioSaavn, add the mix's songs to one of your playlists, make it public, and share that playlist link instead.",
+            )
         }
         return SourceList(name, "JioSaavn", songs)
     }

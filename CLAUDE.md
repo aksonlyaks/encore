@@ -151,3 +151,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Library › For you (`ForYou`): Daily Mixes per top artist, On repeat, Most played, Forgotten favourites
 - Home language chips + "Top <language> playlists" rows (`Editorial`)
 - Import playlist (`PlaylistImport`, `ImportScreen`): JioSaavn, Spotify, Gaana, Apple Music, YouTube, pasted lists; share-to-Encore; review ✓/?/✗ and pick versions
+
+### v0.9.8
+- JioSaavn `/s/mix/` links read with `type=mix`; personal Daily Mixes return an empty list anonymously, so the importer explains the playlist workaround; link extraction unit-tested (`ImportLinkTest`)

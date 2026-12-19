@@ -64,6 +64,8 @@ data class HistoryEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val videoId: String,
     val playedAt: Long,
+    /** null = played in Encore, else "jiosaavn" / "amazon" (imported). */
+    val source: String? = null,
 )
 
 /** One listen, written when the song ends or is skipped. Feeds stats and the taste profile. */
@@ -153,6 +155,7 @@ data class HistoryWithTrack(
     val artist: String,
     val durationSec: Long,
     val thumbnailUrl: String?,
+    val source: String? = null,
 ) {
     fun toTrack() = Track(videoId, title, artist, durationSec, thumbnailUrl)
 }
@@ -246,18 +249,20 @@ interface LibraryDao {
 
     @Query(
         "SELECT h.videoId, MAX(h.playedAt) AS playedAt, t.title, t.artist, t.durationSec, t.thumbnailUrl " +
-            "FROM history h JOIN tracks t ON t.videoId = h.videoId GROUP BY h.videoId " +
+            "FROM history h JOIN tracks t ON t.videoId = h.videoId WHERE h.source IS NULL GROUP BY h.videoId " +
             "ORDER BY playedAt DESC LIMIT :limit",
     )
     fun recent(limit: Int): Flow<List<HistoryWithTrack>>
 
     @Query(
-        "SELECT h.videoId, h.playedAt, t.title, t.artist, t.durationSec, t.thumbnailUrl " +
+        "SELECT h.videoId, h.playedAt, t.title, t.artist, t.durationSec, t.thumbnailUrl, h.source " +
             "FROM history h JOIN tracks t ON t.videoId = h.videoId ORDER BY h.playedAt DESC LIMIT :limit",
     )
     fun history(limit: Int): Flow<List<HistoryWithTrack>>
 
-    @Query("SELECT MAX(playedAt) FROM history WHERE videoId = :videoId")
+    @Query("DELETE FROM history WHERE source IS NOT NULL") suspend fun clearImportedHistory()
+
+    @Query("SELECT MAX(playedAt) FROM history WHERE videoId = :videoId AND source IS NULL")
     suspend fun lastPlayed(videoId: String): Long?
 
     @Query("DELETE FROM history") suspend fun clearHistory()
@@ -368,7 +373,7 @@ interface LibraryDao {
     @Query("DELETE FROM play_events") suspend fun clearPlayEvents()
 
     @Query("DELETE FROM play_events WHERE source IS NOT NULL") suspend fun clearImportedPlays()
-    @Query("SELECT COUNT(*) FROM play_events WHERE source = :source") suspend fun importedCount(source: String): Int
+    @Query("SELECT COUNT(*) FROM play_events WHERE source = :source") fun importedCount(source: String): Flow<Int>
 }
 
 @Database(
@@ -376,7 +381,7 @@ interface LibraryDao {
         TrackEntity::class, LikeEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class,
         HistoryEntity::class, DownloadEntity::class, PendingActionEntity::class, PlayEventEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class LibraryDb : RoomDatabase() {
@@ -401,6 +406,15 @@ abstract class LibraryDb : RoomDatabase() {
         val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
             override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE `play_events` ADD COLUMN `source` TEXT")
+            }
+        }
+
+        /** v0.10.4: imported plays also appear in History, labelled with their service. */
+        val MIGRATION_3_4 = object : androidx.room.migration.Migration(3, 4) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `history` ADD COLUMN `source` TEXT")
+                // Plays imported by v0.10.3 had no History rows yet.
+                db.execSQL("INSERT INTO `history` (`videoId`, `playedAt`, `source`) SELECT `videoId`, `playedAt`, `source` FROM `play_events` WHERE `source` IS NOT NULL")
             }
         }
     }

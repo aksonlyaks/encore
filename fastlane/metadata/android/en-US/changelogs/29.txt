@@ -1,0 +1,5 @@
+Imported history you can see
+- Songs played on JioSaavn and Amazon Music now appear in Library › History with a JioSaavn / Amazon label (times are approximate)
+- Your listening stats show how many plays were imported from each
+- JioSaavn and Amazon screens show the imported count and the on/off switch
+- Home "Recently played" still shows only songs played in Encore

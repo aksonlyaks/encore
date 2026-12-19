@@ -289,9 +289,13 @@ fun LibraryScreen(
                 val tracks = history.map { it.toTrack() }
                 itemsIndexed(history, key = { i, h -> "h-$i-${h.videoId}-${h.playedAt}" }) { i, h ->
                     Column {
-                        TrackRow(tracks[i], nowId == h.videoId, { vm.play(tracks, i) }, vm.trackActions)
+                        TrackRow(tracks[i], nowId == h.videoId, { vm.play(tracks, i) }, vm.trackActions, source = h.source)
                         Text(
-                            DateUtils.getRelativeTimeSpanString(h.playedAt).toString(),
+                            DateUtils.getRelativeTimeSpanString(h.playedAt).toString() + when (h.source) {
+                                "jiosaavn" -> " · on JioSaavn (approximate time)"
+                                "amazon" -> " · on Amazon Music (approximate time)"
+                                else -> ""
+                            },
                             color = RiffMuted, style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(start = 80.dp, bottom = 4.dp),
                         )

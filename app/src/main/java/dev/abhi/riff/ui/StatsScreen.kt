@@ -135,6 +135,8 @@ fun StatsScreen(vm: MainViewModel, onBack: () -> Unit) {
     var reload by remember { mutableIntStateOf(0) }
     var confirmReset by remember { mutableStateOf(false) }
     val events by Library.dao.playEventCount().collectAsStateWithLifecycle(initialValue = 0)
+    val fromSaavn by Library.importedCount("jiosaavn").collectAsStateWithLifecycle(initialValue = 0)
+    val fromAmazon by Library.importedCount("amazon").collectAsStateWithLifecycle(initialValue = 0)
     val scope = rememberCoroutineScope()
     val player by vm.player.state.collectAsStateWithLifecycle()
 
@@ -152,6 +154,14 @@ fun StatsScreen(vm: MainViewModel, onBack: () -> Unit) {
                     Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back", tint = Color.White)
                 }
                 Text("Your listening", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+            }
+        }
+        if (fromSaavn + fromAmazon > 0) item {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Includes", color = RiffMuted, style = MaterialTheme.typography.bodySmall)
+                if (fromSaavn > 0) { Spacer(Modifier.width(6.dp)); SourceBadge("jiosaavn"); Text(" $fromSaavn", color = RiffMuted, style = MaterialTheme.typography.bodySmall) }
+                if (fromAmazon > 0) { Spacer(Modifier.width(8.dp)); SourceBadge("amazon"); Text(" $fromAmazon", color = RiffMuted, style = MaterialTheme.typography.bodySmall) }
+                Text(" imported plays", color = RiffMuted, style = MaterialTheme.typography.bodySmall)
             }
         }
         item {

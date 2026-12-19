@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -111,6 +112,7 @@ fun TrackRow(
     actions: TrackActions? = null,
     index: Int? = null,
     extraMenu: List<MenuAction> = emptyList(),
+    source: String? = null,
 ) {
     Row(
         modifier = Modifier
@@ -137,13 +139,16 @@ fun TrackRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                track.artist + if (track.durationSec > 0) " • ${formatDuration(track.durationSec * 1000)}" else "",
-                color = RiffMuted,
-                style = MaterialTheme.typography.bodySmall,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (source != null) { SourceBadge(source); Spacer(Modifier.width(6.dp)) }
+                Text(
+                    track.artist + if (track.durationSec > 0) " • ${formatDuration(track.durationSec * 1000)}" else "",
+                    color = RiffMuted,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
         }
         if (actions != null) {
             val downloads by actions.downloadStates.collectAsStateWithLifecycle()
@@ -153,6 +158,21 @@ fun TrackRow(
             TrackMenu(track, actions, extraMenu)
         }
     }
+}
+
+/** Small label for a play imported from another service (null / unknown = nothing). */
+@Composable
+fun SourceBadge(source: String) {
+    val (label, color) = when (source) {
+        "jiosaavn" -> "JioSaavn" to Color(0xFF2BC5B4)
+        "amazon" -> "Amazon" to Color(0xFF4FC3F7)
+        else -> return
+    }
+    Text(
+        label, color = color, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1,
+        modifier = Modifier.border(1.dp, color.copy(alpha = 0.6f), androidx.compose.foundation.shape.RoundedCornerShape(4.dp))
+            .padding(horizontal = 5.dp, vertical = 1.dp),
+    )
 }
 
 /** Extra overflow-menu entry for a specific screen (e.g. "Remove from this playlist"). */

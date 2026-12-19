@@ -81,7 +81,7 @@ object Library {
             if (initialized) return
             val app = context.applicationContext
             db = Room.databaseBuilder(app, LibraryDb::class.java, "library.db")
-                .addMigrations(LibraryDb.MIGRATION_1_2, LibraryDb.MIGRATION_2_3)
+                .addMigrations(LibraryDb.MIGRATION_1_2, LibraryDb.MIGRATION_2_3, LibraryDb.MIGRATION_3_4)
                 .build()
             prefs = app.getSharedPreferences("library", Context.MODE_PRIVATE)
             _wifiOnly.value = prefs.getBoolean("wifi_only", true)
@@ -239,11 +239,12 @@ object Library {
             val ms = t.durationSec * 1000
             dao.insertPlayEvent(PlayEventEntity(videoId = t.videoId, playedAt = at, listenedMs = ms, durationMs = ms,
                 skipped = false, completed = true, hour = hour, driving = false, genre = genreOf(t.videoId), source = source))
+            dao.insertHistory(HistoryEntity(videoId = t.videoId, playedAt = at, source = source))
         }
     }
 
-    suspend fun clearImportedPlays() = dao.clearImportedPlays()
-    suspend fun importedCount(source: String) = dao.importedCount(source)
+    suspend fun clearImportedPlays() { dao.clearImportedPlays(); dao.clearImportedHistory() }
+    fun importedCount(source: String): Flow<Int> = dao.importedCount(source)
 
     // ---------- Downloads (state only; the downloader lives in core:playback) ----------
 

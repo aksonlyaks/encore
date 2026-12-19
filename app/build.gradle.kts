@@ -12,8 +12,8 @@ android {
         applicationId = "dev.abhi.riff"
         minSdk = 26
         targetSdk = 36
-        versionCode = 28
-        versionName = "0.10.3"
+        versionCode = 29
+        versionName = "0.10.4"
     }
     // One fixed key for every build, so the in-app updater can install new versions over old ones.
     // Keep riff.keystore private (it's in .gitignore); anyone with it can sign APKs Android treats as Riff.

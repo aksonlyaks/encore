@@ -129,6 +129,7 @@ fun JioSaavnScreen(onBack: () -> Unit) {
                 }
             }
         }
+        item { ImportedHistorySection("jiosaavn") }
         item { SectionHeader("Sync") }
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

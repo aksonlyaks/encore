@@ -71,6 +71,25 @@ fun ImportHistoryRow() {
     }
 }
 
+/** Service screen section: how many plays were imported, plus the on/off switch. */
+@Composable
+fun ImportedHistorySection(source: String) {
+    val count by dev.abhi.riff.library.Library.importedCount(source).collectAsStateWithLifecycle(initialValue = 0)
+    val on by dev.abhi.riff.playback.ExternalHistory.enabled.collectAsStateWithLifecycle()
+    Column {
+        SectionHeader("Listening history")
+        Text(
+            when {
+                !on -> "Import is off."
+                count > 0 -> "$count plays imported. They show in Library › History with a label, and count in your stats and mixes."
+                else -> "Nothing imported yet. Recently played songs are read on each sync."
+            },
+            color = RiffMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp),
+        )
+        ImportHistoryRow()
+    }
+}
+
 /** Bottom-bar tab, shown only once something has synced. */
 @Composable
 fun JioSaavnTab(onOpenPlaylist: (String) -> Unit) {
@@ -177,6 +196,7 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
                 if (testing) CircularProgressIndicator(color = RiffGreen)
             }
         }
+        item { ImportedHistorySection("amazon") }
         item { SectionHeader("Sync") }
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {

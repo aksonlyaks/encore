@@ -160,6 +160,9 @@ object PlaylistImport {
             if (list.length() == 0 || songs.size >= count || type == "album") break
             page++
         }
+        if (songs.isEmpty() && type == "mix" && dev.abhi.riff.account.JioSaavnAccount.cookie() != null) {
+            error("JioSaavn returned no songs for this mix even while signed in. Try Settings › JioSaavn › Test and send the report.")
+        }
         if (songs.isEmpty() && type == "mix") {
             error(
                 "JioSaavn makes Daily Mixes and other personal mixes for your account only, so they can't be read from a link. " +
@@ -265,6 +268,9 @@ object PlaylistImport {
         c.connectTimeout = 15_000; c.readTimeout = 20_000
         c.setRequestProperty("User-Agent", UA)
         c.setRequestProperty("Accept-Language", "en-IN,en;q=0.9")
+        if (c.url.host.endsWith("jiosaavn.com")) {
+            dev.abhi.riff.account.JioSaavnAccount.cookie()?.let { c.setRequestProperty("Cookie", it) }
+        }
         try {
             if (c.responseCode !in 200..299) error("HTTP ${c.responseCode}")
             return c.inputStream.bufferedReader().use { it.readText() }

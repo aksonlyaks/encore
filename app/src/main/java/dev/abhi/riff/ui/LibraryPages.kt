@@ -230,6 +230,7 @@ fun LibrarySettingsScreen(
     onOpenAi: () -> Unit = {},
     onOpenUpdates: () -> Unit = {},
     onOpenStats: () -> Unit = {},
+    onOpenJioSaavn: () -> Unit = {},
     avm: AccountViewModel = viewModel(),
 ) {
     val accounts by avm.accounts.collectAsStateWithLifecycle()
@@ -345,6 +346,9 @@ fun LibrarySettingsScreen(
         }
 
         item { DownloadQueueRow() }
+
+        item { SectionHeader("Connected accounts") }
+        item { JioSaavnRow(onOpenJioSaavn) }
 
         item { SectionHeader("App") }
         item { AppUpdatesRow(onOpenUpdates) }

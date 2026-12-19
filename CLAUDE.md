@@ -44,6 +44,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Suggestions pipeline (`Browse.polish`): `musicOnly()` → `Versions.clean` (original over covers/live/slowed edits, one upload per song) → `Signals.rerank` (skips/likes from `play_events`). `Browse.personalRadio` (signed-in TV `next`, via `TvPersonal`) is tried first when the user enabled it.
 - `TvPersonal` (core/account): opt-in; reports plays to YouTube history through the TV `player` response's `videostatsPlaybackUrl` (+ `ver=2&cpn=…`), and reads personal radio from TV `next` (only tiles whose watchEndpoint playlistId starts with `RD`). Untested against a live account from the build sandbox — Settings shows the last report result.
 - `PlaylistImport` (core/playback): JioSaavn `api.php?__call=webapi.get&token=…`, Spotify embed page `__NEXT_DATA__` `trackList`, schema.org `ld+json` (Gaana, Apple Music), YouTube via `Browse.playlist`; matched on YouTube Music by title words + artist + length (±4 s). Share intent `ACTION_SEND text/plain` opens it.
+- `JioSaavnAccount` (core/account, beta): WebView sign-in on jiosaavn.com → cookie in `SecureStore("jiosaavn")`, WebView copies expired; sent only to jiosaavn.com (also by `PlaylistImport`). `test()` probes `webapi.get` for a pasted link plus candidate calls and reports only HTTP codes, key names, list sizes and cookie names.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -154,3 +155,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ### v0.9.8
 - JioSaavn `/s/mix/` links read with `type=mix`; personal Daily Mixes return an empty list anonymously, so the importer explains the playlist workaround; link extraction unit-tested (`ImportLinkTest`)
+
+### v0.9.9-beta
+- Connect JioSaavn (beta) in Settings › Connected accounts: WebView sign-in, encrypted cookie, Test report (counts/key names only), Disconnect; JioSaavn imports use the session

@@ -1,0 +1,1 @@
+Beta: Connect JioSaavn (Settings › Connected accounts). Sign in on JioSaavn's own page; only the session cookie is kept, encrypted. A Test button checks what your account returns (Daily Mix link, library) and copies a report with counts only. Imports of JioSaavn links use your session when connected.

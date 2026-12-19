@@ -21,6 +21,7 @@ class RiffApp : Application() {
         dev.abhi.riff.playback.GenreResolver.init(this)
         dev.abhi.riff.playback.CarLyrics.init(this)
         dev.abhi.riff.account.TvPersonal.init(this)
+        dev.abhi.riff.account.JioSaavnAccount.init(this)
         dev.abhi.riff.playback.Signals.install()
         dev.abhi.riff.youtube.Browse.personalRadio = { id -> dev.abhi.riff.account.TvPersonal.radio(id) }
         dev.abhi.riff.playback.DriveDetector.init(this)

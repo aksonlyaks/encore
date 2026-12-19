@@ -55,6 +55,7 @@ private sealed interface Route {
     data object AiSettings : Route
     data object Updates : Route
     data object Stats : Route
+    data object JioSaavn : Route
 }
 
 @Composable
@@ -145,6 +146,7 @@ fun RiffRoot(vm: MainViewModel) {
                         onBack = pop, onOpenSound = { backStack += Route.Sound }, onOpenAi = { backStack += Route.AiSettings },
                         onOpenUpdates = { backStack += Route.Updates },
                         onOpenStats = { backStack += Route.Stats },
+                        onOpenJioSaavn = { backStack += Route.JioSaavn },
                     )
                     Route.Sound -> SoundScreen(onBack = pop)
                     is Route.Genre -> GenreScreen(route.id, vm, onBack = pop, onOpen = open, onAi = { backStack += Route.AiMix(it) })
@@ -152,6 +154,7 @@ fun RiffRoot(vm: MainViewModel) {
                     Route.AiSettings -> AiSettingsScreen(onBack = pop)
                     Route.Updates -> AppUpdatesScreen(onBack = pop)
                     Route.Stats -> StatsScreen(vm, onBack = pop)
+                    Route.JioSaavn -> JioSaavnScreen(onBack = pop)
                     null -> when (tab) {
                         Tab.Home -> HomeScreen(
                             vm, onSearch = { tab = Tab.Search }, onOpen = open,

@@ -1,0 +1,1 @@
+Fix: the JioSaavn tab and Home row now appear for libraries synced with 0.9.9.

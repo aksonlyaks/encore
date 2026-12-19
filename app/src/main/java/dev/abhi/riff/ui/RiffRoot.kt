@@ -66,8 +66,10 @@ private sealed interface Route {
 @Composable
 fun RiffRoot(vm: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
-    val saavn by JioSaavnSync.synced.collectAsStateWithLifecycle()
-    LaunchedEffect(saavn.isEmpty()) { if (saavn.isEmpty() && tab == Tab.JioSaavn) tab = Tab.Home }
+    val saavnList by JioSaavnSync.synced.collectAsStateWithLifecycle()
+    val saavnStatus by JioSaavnSync.status.collectAsStateWithLifecycle()
+    val showSaavn = saavnList.isNotEmpty() || saavnStatus.lastSync > 0
+    LaunchedEffect(showSaavn) { if (!showSaavn && tab == Tab.JioSaavn) tab = Tab.Home }
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
@@ -125,7 +127,7 @@ fun RiffRoot(vm: MainViewModel) {
                         )
                     }
                     NavigationBar(containerColor = Color.Black.copy(alpha = 0.92f)) {
-                        Tab.entries.filter { it != Tab.JioSaavn || saavn.isNotEmpty() }.forEach { t ->
+                        Tab.entries.filter { it != Tab.JioSaavn || showSaavn }.forEach { t ->
                             NavigationBarItem(
                                 selected = tab == t,
                                 onClick = { if (tab == t) backStack.clear() else { tab = t; backStack.clear() } },

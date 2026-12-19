@@ -63,6 +63,7 @@ object JioSaavnSync {
         cacheFile = File(context.filesDir, "jiosaavn_matches.json")
         _status.value = Status(lastSync = prefs.getLong("last", 0), summary = prefs.getString("summary", "").orEmpty())
         publish()
+        scope.launch { migrate() }
         runCatching {
             val o = JSONObject(cacheFile.readText())
             o.keys().forEach { k ->
@@ -198,6 +199,27 @@ object JioSaavnSync {
         map.put(c.key, JSONObject().put("id", id).put("name", c.name).put("cat", c.category).put("img", c.image ?: tracks.first().thumbnailUrl ?: ""))
         prefs.edit().putString("map", map.toString()).apply()
         publish()
+    }
+
+    /** v0.9.9 stored plain playlist ids; turn them into entries with category and name so the tab and Home row see them. */
+    private suspend fun migrate() {
+        val map = runCatching { JSONObject(prefs.getString("map", "{}") ?: "{}") }.getOrNull() ?: return
+        var changed = false
+        for (k in map.keys().asSequence().toList()) {
+            val id = map.opt(k) as? String ?: continue
+            val pl = runCatching { Library.playlist(id).first() }.getOrNull()
+            if (pl == null) { map.remove(k); changed = true; continue }
+            val cat = when {
+                k.startsWith("mixes:") -> "mix"
+                k.startsWith("topic_mixes:") -> "topic"
+                k == "liked" -> "liked"
+                else -> "playlist"
+            }
+            val thumb = runCatching { Library.playlistTracks(id).first().firstOrNull()?.thumbnailUrl }.getOrNull()
+            map.put(k, JSONObject().put("id", id).put("name", pl.title.removePrefix(PREFIX)).put("cat", cat).put("img", thumb ?: ""))
+            changed = true
+        }
+        if (changed) { prefs.edit().putString("map", map.toString()).apply(); publish() }
     }
 
     private fun publish() {

@@ -168,3 +168,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 ### v0.10.0
 - JioSaavn tab (shown once synced), Home "From JioSaavn" row, Android Auto JioSaavn mixes grid + Library folder; Settings Sync now covers JioSaavn; rotated mixes cleaned up
 - Amazon Music (experimental): connect + test report
+
+### v0.10.1
+- Fix: JioSaavn tab/Home row missing after a v0.9.9 sync (old id-only map entries migrated to category/name/cover); tab also shows once any sync has completed

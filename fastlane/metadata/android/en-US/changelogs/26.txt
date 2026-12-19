@@ -1,0 +1,1 @@
+Beta: Amazon Music test now checks what Amazon's web player loads for your library (about a minute).

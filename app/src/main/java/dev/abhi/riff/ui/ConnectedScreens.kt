@@ -138,7 +138,7 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
         }
         item {
             Text(
-                "Experimental. Sign in on Amazon Music's own page (tap Sign in there). Encore keeps only the session cookie, " +
+                "Experimental. Test takes about a minute. Sign in on Amazon Music's own page (tap Sign in there). Encore keeps only the session cookie, " +
                     "encrypted, sent only to Amazon Music. Test checks whether your library can be read — sync comes next if it can.",
                 color = RiffMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp),
             )
@@ -147,7 +147,7 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
             Row(Modifier.padding(16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (connected) {
                     OutlinedButton(onClick = { AmazonMusicAccount.disconnect(); clearWebCookies(AmazonMusicAccount.HOME); probes = emptyList() }) { Text("Disconnect") }
-                    Button(enabled = !testing, onClick = { testing = true; scope.launch { probes = AmazonMusicAccount.test(); testing = false } },
+                    Button(enabled = !testing, onClick = { testing = true; scope.launch { probes = AmazonMusicAccount.test() + dev.abhi.riff.AmazonCapture.test(context); testing = false } },
                         colors = ButtonDefaults.buttonColors(containerColor = RiffGreen)) { Text("Test", color = Color.Black) }
                 } else {
                     Button(onClick = { signingIn = true }, colors = ButtonDefaults.buttonColors(containerColor = RiffGreen)) {

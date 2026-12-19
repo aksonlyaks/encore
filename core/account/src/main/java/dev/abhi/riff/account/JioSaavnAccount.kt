@@ -58,16 +58,35 @@ object JioSaavnAccount {
             val type = if ("/mix/" in mixLink) "mix" else if ("/album/" in mixLink) "album" else "playlist"
             out += probe("Link ($type)", "webapi.get", "token=${enc(token)}&type=$type&p=1&n=50&includeMetaTags=0")
         }
-        for (call in listOf("user.getProfile", "library.getDetails", "user.getPlaylists", "user.getLibrary", "webapi.getLaunchData")) {
-            out += probe(call, call, "")
-        }
+        out += probe("library.getAll", "library.getAll", "")
+        // Signed-in launch data carries personal mixes (absent when signed out).
+        runCatching {
+            val (_, body) = get(api("webapi.getLaunchData", ""))
+            val launch = JSONObject(body)
+            for (key in listOf("mixes", "topic_mixes")) {
+                val arr = launch.optJSONArray(key) ?: continue
+                val first = arr.optJSONObject(0) ?: continue
+                out += Probe("launch.$key", "${arr.length()} items · first type=${first.optString("type")} · keys: " +
+                    first.keys().asSequence().take(14).joinToString(), arr.length() > 0)
+                val id = first.optString("id")
+                val more = first.optJSONObject("more_info")
+                if (more != null) out += Probe("launch.$key more_info", "keys: " + more.keys().asSequence().take(16).joinToString(), true)
+                if (id.isNotBlank()) {
+                    out += probe("$key mix.getDetails(listid)", "mix.getDetails", "listid=${enc(id)}")
+                    out += probe("$key webapi.get(id)", "webapi.get", "token=${enc(id)}&type=mix&p=1&n=50&includeMetaTags=0")
+                }
+                val perma = first.optString("perma_url")
+                if (perma.isNotBlank()) {
+                    val t = perma.trimEnd('/').substringAfterLast('/')
+                    out += probe("$key webapi.get(url)", "webapi.get", "token=${enc(t)}&type=mix&p=1&n=50&includeMetaTags=0")
+                }
+            }
+        }.onFailure { out += Probe("launch", "failed: ${it.javaClass.simpleName}", false) }
         out
     }
 
     private fun probe(label: String, call: String, params: String): Probe = runCatching {
-        val url = "https://www.jiosaavn.com/api.php?__call=$call" + (if (params.isBlank()) "" else "&$params") +
-            "&ctx=web6dot0&api_version=4&_format=json&_marker=0"
-        val (code, body) = get(url)
+        val (code, body) = get(api(call, params))
         val summary = "HTTP $code · " + describe(body)
         Probe(label, summary, code in 200..299 && "error" !in summary)
     }.getOrElse { Probe(label, "failed: ${it.javaClass.simpleName}", false) }
@@ -105,6 +124,9 @@ object JioSaavnAccount {
             code to (stream?.bufferedReader()?.use { it.readText() } ?: "")
         } finally { c.disconnect() }
     }
+
+    private fun api(call: String, params: String) = "https://www.jiosaavn.com/api.php?__call=$call" +
+        (if (params.isBlank()) "" else "&$params") + "&ctx=web6dot0&api_version=4&_format=json&_marker=0"
 
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
 }

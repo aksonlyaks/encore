@@ -1,0 +1,1 @@
+Amazon Music sync: connect once, then your Amazon playlists and library songs are copied into Library as "Amazon · …" playlists, played from YouTube Music. One Sync button, refreshed daily, kept after you disconnect.

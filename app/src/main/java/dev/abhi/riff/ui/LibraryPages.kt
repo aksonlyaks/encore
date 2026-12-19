@@ -296,7 +296,8 @@ fun LibrarySettingsScreen(
                 Button(onClick = {
                     if (accounts.selected != null) Library.syncNow()
                     if (saavnOn) dev.abhi.riff.playback.JioSaavnSync.start()
-                }, enabled = accounts.selected != null || saavnOn) { Text("Sync now") }
+                    dev.abhi.riff.AmazonSync.start()
+                }, enabled = accounts.selected != null || saavnOn || dev.abhi.riff.account.AmazonMusicAccount.cookie() != null) { Text("Sync now") }
                 Spacer(Modifier.width(12.dp))
                 if (pending > 0) Text("$pending change(s) waiting to send", color = RiffMuted, style = MaterialTheme.typography.bodySmall)
             }

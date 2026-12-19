@@ -55,11 +55,37 @@ object AmazonCapture {
         }
     }
 
+    /** Hidden player session: [open] loads a page and returns the JSON the player fetched for it. */
+    class Session internal constructor(private val web: WebView) {
+        suspend fun open(path: String, waitMs: Long = 10_000, scrolls: Int = 3): List<String> {
+            captured.clear()
+            withContext(Dispatchers.Main) { web.loadUrl(AmazonMusicAccount.HOME + path.trimStart('/')) }
+            delay(waitMs)
+            repeat(scrolls) {
+                withContext(Dispatchers.Main) { web.evaluateJavascript("window.scrollTo(0, document.body.scrollHeight)", null) }
+                delay(3_000)
+            }
+            return synchronized(captured) { captured.filter { "skill.music" in it.first }.map { it.second } }
+        }
+    }
+
+    suspend fun <T> withSession(context: Context, block: suspend (Session) -> T): T {
+        val cookie = AmazonMusicAccount.cookie() ?: error("Amazon Music is not connected")
+        val web = start(context, cookie)
+        try { return block(Session(web)) } finally { stop(web) }
+    }
+
+    private suspend fun stop(web: WebView) = withContext(Dispatchers.Main) {
+        web.destroy()
+        val cm = CookieManager.getInstance()
+        JioSaavnAccount.cookieNames(cm.getCookie(AmazonMusicAccount.HOME)).forEach {
+            cm.setCookie(AmazonMusicAccount.HOME, "$it=; Max-Age=0; Path=/; Domain=.amazon.in")
+        }
+        cm.flush()
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
-    suspend fun test(context: Context): List<JioSaavnAccount.Probe> {
-        val cookie = AmazonMusicAccount.cookie() ?: return listOf(JioSaavnAccount.Probe("Session", "not connected", false))
-        captured.clear()
-        val web = withContext(Dispatchers.Main) {
+    private suspend fun start(context: Context, cookie: String): WebView = withContext(Dispatchers.Main) {
             val cm = CookieManager.getInstance()
             cookie.split(';').map { it.trim() }.filter { '=' in it }.forEach {
                 cm.setCookie(AmazonMusicAccount.HOME, "$it; Domain=.amazon.in; Path=/; Secure")
@@ -79,7 +105,12 @@ object AmazonCapture {
                     override fun onPageFinished(view: WebView, url: String?) { view.evaluateJavascript(HOOK, null) }
                 }
             }
-        }
+    }
+
+    suspend fun test(context: Context): List<JioSaavnAccount.Probe> {
+        val cookie = AmazonMusicAccount.cookie() ?: return listOf(JioSaavnAccount.Probe("Session", "not connected", false))
+        captured.clear()
+        val web = start(context, cookie)
         val pages = listOf("my/playlists", "my/songs", "my/library")
         val out = mutableListOf<JioSaavnAccount.Probe>()
         try {
@@ -91,17 +122,7 @@ object AmazonCapture {
                 delay(4_000)
                 out += JioSaavnAccount.Probe("page $p", "${captured.size - before} responses captured", captured.size > before)
             }
-        } finally {
-            withContext(Dispatchers.Main) {
-                web.destroy()
-                // Leave no Amazon cookies in the WebView store; the encrypted copy is the only one.
-                val cm = CookieManager.getInstance()
-                JioSaavnAccount.cookieNames(cm.getCookie(AmazonMusicAccount.HOME)).forEach {
-                    cm.setCookie(AmazonMusicAccount.HOME, "$it=; Max-Age=0; Path=/; Domain=.amazon.in")
-                }
-                cm.flush()
-            }
-        }
+        } finally { stop(web) }
         val snapshot = synchronized(captured) { captured.toList() }
         snapshot.distinctBy { it.first.substringBefore('?') }.take(14).forEach { (url, body) ->
             out += JioSaavnAccount.Probe(url.substringBefore('?').substringAfter("://").take(70), shape(body), true)

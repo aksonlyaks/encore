@@ -23,6 +23,8 @@ class RiffApp : Application() {
         dev.abhi.riff.account.TvPersonal.init(this)
         dev.abhi.riff.account.JioSaavnAccount.init(this)
         dev.abhi.riff.account.AmazonMusicAccount.init(this)
+        AmazonSync.init(this)
+        AmazonSync.syncIfDue()
         dev.abhi.riff.playback.JioSaavnSync.init(this)
         dev.abhi.riff.playback.JioSaavnSync.syncIfDue()
         dev.abhi.riff.playback.Signals.install()

@@ -47,7 +47,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - `JioSaavnAccount` (core/account, beta): WebView sign-in on jiosaavn.com → cookie in `SecureStore("jiosaavn")`, WebView copies expired; sent only to jiosaavn.com (also by `PlaylistImport`). `test()` probes `webapi.get` for a pasted link plus candidate calls and reports only HTTP codes, key names, list sizes and cookie names.
 - `JioSaavnSync` (core/playback): `webapi.getLaunchData` mixes/topic_mixes → `mix.getDetails listid`; `library.getAll` (song ids → `song.getDetails pids`, playlist ids → `playlist.getDetails listid`); matched via `PlaylistImport.match` with a disk cache (`jiosaavn_matches.json`); written as local playlists "JioSaavn · …" (replaced each sync, map in prefs `jiosaavn_sync`). Daily on app start while connected. Disconnect removes only the cookie — synced playlists stay.
 - JioSaavn UI: `JioSaavnSync.synced` (category mix/topic/playlist/liked + cover) drives the Home "From JioSaavn" row, the JioSaavn bottom tab (only when non-empty) and Android Auto (Home "Your JioSaavn mixes" grid, Library › JioSaavn folder; synced playlists hidden from the generic Playlists list). Rotated mixes are deleted on sync. Settings › Library Sync now also syncs JioSaavn.
-- `AmazonMusicAccount` (experimental): WebView sign-in on music.amazon.in, encrypted cookie, `test()` reports `config.json` field presence only. No sync yet. `AmazonCapture` (app) loads the web player hidden with the session, hooks fetch/XHR to record the player's own API JSON; test reports shapes/interface names only.
+- `AmazonMusicAccount` (experimental): WebView sign-in on music.amazon.in, encrypted cookie, `test()` reports `config.json` field presence only. No sync yet. `AmazonCapture` (app) loads the web player hidden with the session, hooks fetch/XHR to record the player's own API JSON; test reports shapes/interface names only. `AmazonSync` (app): `my/playlists` → playlist tiles (`primaryLink` deeplink with playlists/…), `my/songs` + each playlist page → `*RowItemElement` rows (primaryText title, secondaryText* artist/duration) → matched → local "Amazon · …" playlists; daily, Sync now (also Settings Sync now).
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -174,3 +174,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ### v0.10.2-beta
 - Amazon Music test: hidden web player capture (`AmazonCapture`) reporting response shapes, toward one-button sync
+
+### v0.10.2 — Amazon Music sync
+- One-button Amazon sync via the hidden web player: playlists + library songs → "Amazon · …" local playlists, daily refresh, kept after Disconnect

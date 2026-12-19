@@ -106,7 +106,7 @@ fun AmazonMusicRow(onClick: () -> Unit) {
         Spacer(Modifier.width(16.dp))
         Column(Modifier.weight(1f)) {
             Text("Amazon Music (experimental)", color = Color.White)
-            Text(if (connected) "Connected · testing" else "Not connected", color = if (connected) RiffGreen else RiffMuted,
+            Text(if (connected) "Connected" else "Not connected", color = if (connected) RiffGreen else RiffMuted,
                 style = MaterialTheme.typography.bodySmall)
         }
     }
@@ -116,6 +116,7 @@ fun AmazonMusicRow(onClick: () -> Unit) {
 @Composable
 fun AmazonMusicScreen(onBack: () -> Unit) {
     val connected by AmazonMusicAccount.connected.collectAsStateWithLifecycle()
+    val sync by dev.abhi.riff.AmazonSync.status.collectAsStateWithLifecycle()
     var signingIn by remember { mutableStateOf(false) }
     var testing by remember { mutableStateOf(false) }
     var probes by remember { mutableStateOf<List<JioSaavnAccount.Probe>>(emptyList()) }
@@ -125,7 +126,7 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
         ServiceSignIn(AmazonMusicAccount.HOME, onCancel = { signingIn = false }, onDone = { cookie ->
             signingIn = false
             if (cookie.isNullOrBlank()) Toast.makeText(context, "No Amazon session found — sign in first", Toast.LENGTH_LONG).show()
-            else AmazonMusicAccount.save(cookie)
+            else { AmazonMusicAccount.save(cookie); dev.abhi.riff.AmazonSync.start() }
         })
         return
     }
@@ -138,8 +139,9 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
         }
         item {
             Text(
-                "Experimental. Test takes about a minute. Sign in on Amazon Music's own page (tap Sign in there). Encore keeps only the session cookie, " +
-                    "encrypted, sent only to Amazon Music. Test checks whether your library can be read — sync comes next if it can.",
+                "Experimental. Sign in on Amazon Music's own page. Encore keeps only the session cookie, encrypted, and uses it only with Amazon Music. " +
+                    "Sync opens Amazon's web player in the background, copies your playlists and library songs into Library › Playlists as " +
+                    "\"Amazon · …\" (played from YouTube Music) and keeps them after you disconnect. Refreshes daily.",
                 color = RiffMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -155,6 +157,26 @@ fun AmazonMusicScreen(onBack: () -> Unit) {
                     }
                 }
                 if (testing) CircularProgressIndicator(color = RiffGreen)
+            }
+        }
+        item { SectionHeader("Sync") }
+        item {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                when {
+                    sync.running -> {
+                        Text(sync.step + if (sync.total > 0) " · ${sync.done}/${sync.total}" else "", color = Color.White)
+                        if (sync.total > 0) LinearProgressIndicator(progress = { sync.done / sync.total.toFloat() }, color = RiffGreen,
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                        else LinearProgressIndicator(color = RiffGreen, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    }
+                    sync.lastSync > 0 -> Text("${sync.summary} · synced " + DateUtils.getRelativeTimeSpanString(sync.lastSync), color = Color.White)
+                    else -> Text("Not synced yet", color = RiffMuted)
+                }
+                sync.error?.let { Text(it, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall) }
+                if (connected && !sync.running) {
+                    Button(onClick = dev.abhi.riff.AmazonSync::start, colors = ButtonDefaults.buttonColors(containerColor = RiffGreen),
+                        modifier = Modifier.padding(top = 8.dp)) { Text("Sync now", color = Color.Black) }
+                }
             }
         }
         items(probes) { p ->

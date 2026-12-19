@@ -16,6 +16,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material.icons.filled.Album
+import androidx.compose.runtime.LaunchedEffect
+import dev.abhi.riff.playback.JioSaavnSync
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -41,6 +44,7 @@ private enum class Tab(val label: String, val icon: ImageVector) {
     Home("Home", Icons.Filled.Home),
     Search("Search", Icons.Filled.Search),
     Library("Your Library", Icons.Filled.LibraryMusic),
+    JioSaavn("JioSaavn", Icons.Filled.Album),
 }
 
 /** Pages pushed on top of a tab: album/playlist and artist detail. */
@@ -56,11 +60,14 @@ private sealed interface Route {
     data object Updates : Route
     data object Stats : Route
     data object JioSaavn : Route
+    data object Amazon : Route
 }
 
 @Composable
 fun RiffRoot(vm: MainViewModel) {
     var tab by rememberSaveable { mutableStateOf(Tab.Home) }
+    val saavn by JioSaavnSync.synced.collectAsStateWithLifecycle()
+    LaunchedEffect(saavn.isEmpty()) { if (saavn.isEmpty() && tab == Tab.JioSaavn) tab = Tab.Home }
     var playerExpanded by rememberSaveable { mutableStateOf(false) }
     var queueOpen by rememberSaveable { mutableStateOf(false) }
     var lyricsOpen by rememberSaveable { mutableStateOf(false) }
@@ -118,7 +125,7 @@ fun RiffRoot(vm: MainViewModel) {
                         )
                     }
                     NavigationBar(containerColor = Color.Black.copy(alpha = 0.92f)) {
-                        Tab.entries.forEach { t ->
+                        Tab.entries.filter { it != Tab.JioSaavn || saavn.isNotEmpty() }.forEach { t ->
                             NavigationBarItem(
                                 selected = tab == t,
                                 onClick = { if (tab == t) backStack.clear() else { tab = t; backStack.clear() } },
@@ -147,6 +154,7 @@ fun RiffRoot(vm: MainViewModel) {
                         onOpenUpdates = { backStack += Route.Updates },
                         onOpenStats = { backStack += Route.Stats },
                         onOpenJioSaavn = { backStack += Route.JioSaavn },
+                        onOpenAmazon = { backStack += Route.Amazon },
                     )
                     Route.Sound -> SoundScreen(onBack = pop)
                     is Route.Genre -> GenreScreen(route.id, vm, onBack = pop, onOpen = open, onAi = { backStack += Route.AiMix(it) })
@@ -155,14 +163,17 @@ fun RiffRoot(vm: MainViewModel) {
                     Route.Updates -> AppUpdatesScreen(onBack = pop)
                     Route.Stats -> StatsScreen(vm, onBack = pop)
                     Route.JioSaavn -> JioSaavnScreen(onBack = pop)
+                    Route.Amazon -> AmazonMusicScreen(onBack = pop)
                     null -> when (tab) {
                         Tab.Home -> HomeScreen(
                             vm, onSearch = { tab = Tab.Search }, onOpen = open,
+                            onOpenLocal = { backStack += Route.LibraryPlaylist(it) },
                             onOpenGenre = { backStack += Route.Genre(it) },
                             onOpenAi = { backStack += Route.AiMix(null) },
                             onOpenStats = { backStack += Route.Stats },
                         )
                         Tab.Search -> SearchScreen(vm, onOpen = open)
+                        Tab.JioSaavn -> JioSaavnTab(onOpenPlaylist = { backStack += Route.LibraryPlaylist(it) })
                         Tab.Library -> LibraryScreen(
                             vm,
                             onOpenPlaylist = { backStack += Route.LibraryPlaylist(it) },

@@ -41,6 +41,12 @@ object JioSaavnSync {
         val error: String? = null,
     )
 
+    /** One synced JioSaavn list and the local playlist holding it. */
+    data class Synced(val playlistId: String, val name: String, val category: String, val image: String?)
+
+    private val _synced = MutableStateFlow<List<Synced>>(emptyList())
+    val synced: StateFlow<List<Synced>> = _synced
+
     private val _status = MutableStateFlow(Status())
     val status: StateFlow<Status> = _status
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -49,13 +55,14 @@ object JioSaavnSync {
     private lateinit var cacheFile: File
     private val cache = mutableMapOf<String, Track?>()
 
-    private class Collection(val key: String, val name: String, val songs: List<PlaylistImport.Source>)
+    private class Collection(val key: String, val name: String, val songs: List<PlaylistImport.Source>, val category: String, val image: String?)
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
         prefs = context.getSharedPreferences("jiosaavn_sync", Context.MODE_PRIVATE)
         cacheFile = File(context.filesDir, "jiosaavn_matches.json")
         _status.value = Status(lastSync = prefs.getLong("last", 0), summary = prefs.getString("summary", "").orEmpty())
+        publish()
         runCatching {
             val o = JSONObject(cacheFile.readText())
             o.keys().forEach { k ->
@@ -94,7 +101,8 @@ object JioSaavnSync {
                 val m = arr.optJSONObject(i) ?: continue
                 val id = m.optString("id").ifBlank { continue }
                 val songs = runCatching { songsOf(JioSaavnAccount.call("mix.getDetails", "listid=${enc(id)}&n=50&p=1")) }.getOrDefault(emptyList())
-                if (songs.isNotEmpty()) collections += Collection("$key:${m.optString("title")}", unescape(m.optString("title")), songs)
+                if (songs.isNotEmpty()) collections += Collection("$key:${m.optString("title")}", unescape(m.optString("title")), songs,
+                    if (key == "mixes") "mix" else "topic", big(m.optString("image")))
             }
         }
         val lib = JioSaavnAccount.call("library.getAll")
@@ -102,17 +110,19 @@ object JioSaavnSync {
         for (i in 0 until playlists.length()) {
             val id = idOf(playlists.opt(i)) ?: continue
             var name = "Playlist"
+            var image: String? = null
             val songs = mutableListOf<PlaylistImport.Source>()
             var page = 1
             while (page <= 10) {
                 val p = runCatching { JioSaavnAccount.call("playlist.getDetails", "listid=${enc(id)}&n=100&p=$page") }.getOrNull() ?: break
                 name = unescape(p.optString("title").ifBlank { name })
+                if (image == null) image = big(p.optString("image"))
                 val got = songsOf(p)
                 songs += got
                 if (got.isEmpty() || songs.size >= (p.optString("list_count").toIntOrNull() ?: 0)) break
                 page++
             }
-            if (songs.isNotEmpty()) collections += Collection("playlist:$id", name, songs)
+            if (songs.isNotEmpty()) collections += Collection("playlist:$id", name, songs, "playlist", image)
         }
         val liked = lib.optJSONArray("song") ?: JSONArray()
         val likedSongs = mutableListOf<PlaylistImport.Source>()
@@ -125,7 +135,7 @@ object JioSaavnSync {
             runCatching { songsOf(JioSaavnAccount.call("song.getDetails", "pids=${enc(chunk.joinToString(","))}"), "songs") }
                 .getOrNull()?.let(likedSongs::addAll)
         }
-        if (likedSongs.isNotEmpty()) collections += Collection("liked", "Liked songs", likedSongs)
+        if (likedSongs.isNotEmpty()) collections += Collection("liked", "Liked songs", likedSongs, "liked", null)
 
         val total = collections.sumOf { it.songs.size }
         var done = 0
@@ -144,6 +154,20 @@ object JioSaavnSync {
             }.filterNotNull().distinctBy { it.videoId }
             writePlaylist(c, tracks)
             saveCache()
+        }
+        // Drop mixes JioSaavn no longer offers (topic mixes rotate).
+        if (collections.any { it.category == "mix" || it.category == "topic" }) {
+            val keep = collections.map { it.key }.toSet()
+            val map = JSONObject(prefs.getString("map", "{}") ?: "{}")
+            for (k in map.keys().asSequence().toList()) {
+                val e = map.optJSONObject(k) ?: continue
+                if (e.optString("cat") in setOf("mix", "topic") && k !in keep) {
+                    runCatching { Library.deletePlaylist(e.optString("id")) }
+                    map.remove(k)
+                }
+            }
+            prefs.edit().putString("map", map.toString()).apply()
+            publish()
         }
         val mixes = collections.count { it.key.startsWith("mixes") || it.key.startsWith("topic_mixes") }
         val pls = collections.count { it.key.startsWith("playlist:") }
@@ -166,14 +190,25 @@ object JioSaavnSync {
     private suspend fun writePlaylist(c: Collection, tracks: List<Track>) {
         if (tracks.isEmpty()) return
         val map = JSONObject(prefs.getString("map", "{}") ?: "{}")
-        map.optString(c.key).takeIf { it.isNotBlank() }?.let { old ->
+        (map.optJSONObject(c.key)?.optString("id") ?: map.optString(c.key)).takeIf { it.isNotBlank() && !it.startsWith("{") }?.let { old ->
             if (Library.playlist(old).first() != null) Library.deletePlaylist(old)
         }
         val id = Library.createPlaylist(PREFIX + c.name)
         tracks.forEach { Library.addToPlaylist(id, it) }
-        map.put(c.key, id)
+        map.put(c.key, JSONObject().put("id", id).put("name", c.name).put("cat", c.category).put("img", c.image ?: tracks.first().thumbnailUrl ?: ""))
         prefs.edit().putString("map", map.toString()).apply()
+        publish()
     }
+
+    private fun publish() {
+        val map = runCatching { JSONObject(prefs.getString("map", "{}") ?: "{}") }.getOrDefault(JSONObject())
+        val order = listOf("mix", "topic", "playlist", "liked")
+        _synced.value = map.keys().asSequence().mapNotNull { k -> map.optJSONObject(k) }.map {
+            Synced(it.optString("id"), it.optString("name"), it.optString("cat"), it.optString("img").ifBlank { null })
+        }.filter { it.playlistId.isNotBlank() }.sortedBy { order.indexOf(it.category) }.toList()
+    }
+
+    private fun big(url: String) = url.ifBlank { null }?.replace("150x150", "500x500")?.replace("50x50", "500x500")
 
     private fun saveCache() = runCatching {
         val o = JSONObject()

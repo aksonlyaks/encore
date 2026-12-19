@@ -231,6 +231,7 @@ fun LibrarySettingsScreen(
     onOpenUpdates: () -> Unit = {},
     onOpenStats: () -> Unit = {},
     onOpenJioSaavn: () -> Unit = {},
+    onOpenAmazon: () -> Unit = {},
     avm: AccountViewModel = viewModel(),
 ) {
     val accounts by avm.accounts.collectAsStateWithLifecycle()
@@ -291,7 +292,11 @@ fun LibrarySettingsScreen(
         }
         item {
             Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = Library::syncNow, enabled = accounts.selected != null) { Text("Sync now") }
+                val saavnOn by dev.abhi.riff.account.JioSaavnAccount.connected.collectAsStateWithLifecycle()
+                Button(onClick = {
+                    if (accounts.selected != null) Library.syncNow()
+                    if (saavnOn) dev.abhi.riff.playback.JioSaavnSync.start()
+                }, enabled = accounts.selected != null || saavnOn) { Text("Sync now") }
                 Spacer(Modifier.width(12.dp))
                 if (pending > 0) Text("$pending change(s) waiting to send", color = RiffMuted, style = MaterialTheme.typography.bodySmall)
             }
@@ -349,6 +354,7 @@ fun LibrarySettingsScreen(
 
         item { SectionHeader("Connected accounts") }
         item { JioSaavnRow(onOpenJioSaavn) }
+        item { AmazonMusicRow(onOpenAmazon) }
 
         item { SectionHeader("App") }
         item { AppUpdatesRow(onOpenUpdates) }

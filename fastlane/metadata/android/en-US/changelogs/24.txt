@@ -1,0 +1,1 @@
+JioSaavn tab (appears after your first sync), a From JioSaavn row on Home, and JioSaavn mixes and playlists in Android Auto. Settings › Sync now also syncs JioSaavn. Experimental: connect Amazon Music and run a test.

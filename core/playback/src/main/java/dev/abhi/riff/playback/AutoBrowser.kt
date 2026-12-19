@@ -64,6 +64,10 @@ class AutoBrowser(private val context: Context) {
         )
         "tab:home" -> home()
         "tab:library" -> library()
+        "jiosaavn" -> JioSaavnSync.synced.value.filter { it.category == "playlist" || it.category == "liked" }.map { j ->
+            folder("pl:${j.playlistId}", j.name, if (j.category == "liked") "Liked on JioSaavn" else "JioSaavn playlist",
+                ArtworkProvider.art(context, j.image))
+        }
         "tab:genres" -> Genres.all.map { g ->
             playable("genre:${g.id}", g.name, "${g.name} Mix", ArtworkProvider.genre(context, g.id))
         }
@@ -99,6 +103,9 @@ class AutoBrowser(private val context: Context) {
             listOf(playable("moment", moment.title, "${momentTracks.size} songs picked for now", ArtworkProvider.art(context, momentTracks.first().thumbnailUrl), group = forNow, style = STYLE_GRID)) +
                 momentTracks.take(15).map { song(it, "moment", forNow) }
         } else emptyList()) +
+            JioSaavnSync.synced.value.filter { it.category == "mix" || it.category == "topic" }.take(20).map { j ->
+                folder("pl:${j.playlistId}", j.name, "JioSaavn mix", ArtworkProvider.art(context, j.image), group = "Your JioSaavn mixes", style = STYLE_GRID)
+            } +
             recent.map { song(it, "recent", "Recently played", STYLE_GRID) } +
             mixes.map { m ->
                 playable("mix:${m.videoId}:${m.playlistId}", m.title, m.subtitle, ArtworkProvider.art(context, m.thumbnailUrl), group = "Your mixes", style = STYLE_GRID)
@@ -139,11 +146,16 @@ class AutoBrowser(private val context: Context) {
     private suspend fun library(): List<MediaItem> {
         val liked = list("liked")
         val downloads = list("downloads")
-        val playlists = runCatching { Library.playlists.first() }.getOrDefault(emptyList())
+        val saavn = JioSaavnSync.synced.value
+        val saavnIds = saavn.map { it.playlistId }.toSet()
+        val playlists = runCatching { Library.playlists.first() }.getOrDefault(emptyList()).filter { it.id !in saavnIds }
         return listOf(
             folder("liked", "Liked songs", "${liked.size} songs", ArtworkProvider.art(context, liked.firstOrNull()?.thumbnailUrl), group = "Your music"),
             folder("downloads", "Downloads", "${downloads.size} songs", ArtworkProvider.art(context, downloads.firstOrNull()?.thumbnailUrl), group = "Your music"),
-        ) + playlists.take(MAX).map { p ->
+        ) + (if (saavn.any { it.category == "playlist" || it.category == "liked" }) listOf(
+            folder("jiosaavn", "JioSaavn", "Your playlists and liked songs", ArtworkProvider.art(context, saavn.firstOrNull { it.category == "liked" }?.image ?: saavn.first().image),
+                group = "Your music", childStyle = STYLE_GRID),
+        ) else emptyList()) + playlists.take(MAX).map { p ->
             folder("pl:${p.id}", p.title, "${p.trackCount} songs", ArtworkProvider.art(context, p.thumbnailUrl ?: p.firstThumb), group = "Playlists")
         }
     }
@@ -329,7 +341,7 @@ class AutoBrowser(private val context: Context) {
 
     private fun folder(
         id: String, title: String, subtitle: String? = null, art: Uri? = null, group: String? = null,
-        childStyle: Int? = null, playableStyle: Int? = null,
+        childStyle: Int? = null, playableStyle: Int? = null, style: Int? = null,
     ) = MediaItem.Builder()
         .setMediaId(id)
         .setMediaMetadata(
@@ -341,6 +353,7 @@ class AutoBrowser(private val context: Context) {
                     group?.let { putString(GROUP_TITLE, it) }
                     childStyle?.let { putInt(BROWSABLE_HINT, it) }
                     (playableStyle ?: childStyle)?.let { putInt(PLAYABLE_HINT, it) }
+                    style?.let { putInt(SINGLE_ITEM_HINT, it) }
                 })
                 .build(),
         ).build()

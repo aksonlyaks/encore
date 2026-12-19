@@ -55,7 +55,9 @@ fun HomeScreen(
     onOpenGenre: (String) -> Unit = {},
     onOpenAi: () -> Unit = {},
     onOpenStats: () -> Unit = {},
+    onOpenLocal: (String) -> Unit = {},
 ) {
+    val saavn by dev.abhi.riff.playback.JioSaavnSync.synced.collectAsStateWithLifecycle()
     val recent by vm.recent.collectAsStateWithLifecycle()
     val home by vm.home.collectAsStateWithLifecycle()
     val languages by vm.languages.collectAsStateWithLifecycle()
@@ -115,6 +117,18 @@ fun HomeScreen(
                         itemsIndexed(tracks, key = { _, t -> "m-" + t.videoId }) { index, track ->
                             ShelfCard(track.title, track.artist, track.thumbnailUrl) { vm.play(tracks, index, shuffle = false) }
                         }
+                    }
+                }
+            }
+        }
+
+        val saavnRow = saavn.filter { it.category != "liked" }
+        if (saavnRow.isNotEmpty()) {
+            item(key = "saavn-h") { SectionHeader("From JioSaavn") }
+            item(key = "saavn") {
+                LazyRow(contentPadding = PaddingValues(horizontal = 16.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    items(saavnRow, key = { it.playlistId }) { j ->
+                        ShelfCard(j.name, saavnLabel(j.category), j.image) { onOpenLocal(j.playlistId) }
                     }
                 }
             }

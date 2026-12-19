@@ -86,7 +86,7 @@ fun JioSaavnScreen(onBack: () -> Unit) {
     val scope = rememberCoroutineScope()
 
     if (signingIn) {
-        JioSaavnSignIn(onCancel = { signingIn = false }, onDone = { cookie ->
+        ServiceSignIn(JioSaavnAccount.HOME, onCancel = { signingIn = false }, onDone = { cookie ->
             signingIn = false
             if (cookie.isNullOrBlank()) {
                 Toast.makeText(context, "No JioSaavn session found — sign in first", Toast.LENGTH_LONG).show()
@@ -197,7 +197,7 @@ fun JioSaavnScreen(onBack: () -> Unit) {
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
-private fun JioSaavnSignIn(onCancel: () -> Unit, onDone: (String?) -> Unit) {
+internal fun ServiceSignIn(home: String, onCancel: () -> Unit, onDone: (String?) -> Unit) {
     BackHandler(onBack = onCancel)
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
@@ -207,8 +207,8 @@ private fun JioSaavnSignIn(onCancel: () -> Unit, onDone: (String?) -> Unit) {
             Text("Sign in, then tap Done", Modifier.weight(1f), color = Color.White)
             Button(
                 onClick = {
-                    val cookie = CookieManager.getInstance().getCookie(JioSaavnAccount.HOME)
-                    clearWebCookies()
+                    val cookie = CookieManager.getInstance().getCookie(home)
+                    clearWebCookies(home)
                     onDone(cookie)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = RiffGreen),
@@ -228,7 +228,7 @@ private fun JioSaavnSignIn(onCancel: () -> Unit, onDone: (String?) -> Unit) {
                         override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean =
                             request.url.scheme !in setOf("http", "https")
                     }
-                    loadUrl(JioSaavnAccount.HOME)
+                    loadUrl(home)
                 }
             },
         )
@@ -236,18 +236,19 @@ private fun JioSaavnSignIn(onCancel: () -> Unit, onDone: (String?) -> Unit) {
 }
 
 /** Removes JioSaavn cookies from the WebView so the encrypted copy is the only one. */
-private fun clearWebCookies() {
+internal fun clearWebCookies(home: String = JioSaavnAccount.HOME) {
     val cm = CookieManager.getInstance()
-    val names = JioSaavnAccount.cookieNames(cm.getCookie(JioSaavnAccount.HOME))
+    val names = JioSaavnAccount.cookieNames(cm.getCookie(home))
+    val domain = "." + android.net.Uri.parse(home).host.orEmpty().split('.').takeLast(2).joinToString(".")
     for (n in names) {
-        cm.setCookie(JioSaavnAccount.HOME, "$n=; Max-Age=0; Path=/")
-        cm.setCookie(JioSaavnAccount.HOME, "$n=; Max-Age=0; Path=/; Domain=.jiosaavn.com")
+        cm.setCookie(home, "$n=; Max-Age=0; Path=/")
+        cm.setCookie(home, "$n=; Max-Age=0; Path=/; Domain=$domain")
     }
     cm.flush()
 }
 
-private fun copyReport(context: Context, probes: List<JioSaavnAccount.Probe>) {
-    val text = "Encore JioSaavn test\n" + probes.joinToString("\n") { (if (it.ok) "✓ " else "✗ ") + it.label + ": " + it.summary }
+internal fun copyReport(context: Context, probes: List<JioSaavnAccount.Probe>, title: String = "Encore JioSaavn test") {
+    val text = "$title\n" + probes.joinToString("\n") { (if (it.ok) "✓ " else "✗ ") + it.label + ": " + it.summary }
     (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("Encore report", text))
     Toast.makeText(context, "Report copied", Toast.LENGTH_SHORT).show()
 }

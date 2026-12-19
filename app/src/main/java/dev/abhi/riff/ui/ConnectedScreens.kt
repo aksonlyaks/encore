@@ -50,7 +50,25 @@ fun saavnLabel(category: String) = when (category) {
     "mix" -> "Daily mix"
     "topic" -> "JioSaavn mix"
     "liked" -> "Liked on JioSaavn"
+    "recent" -> "Played on JioSaavn"
     else -> "JioSaavn playlist"
+}
+
+/** Settings › Connected accounts: count JioSaavn / Amazon plays in stats, mixes and For you. */
+@Composable
+fun ImportHistoryRow() {
+    val on by dev.abhi.riff.playback.ExternalHistory.enabled.collectAsStateWithLifecycle()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val set: (Boolean) -> Unit = { v -> scope.launch { dev.abhi.riff.playback.ExternalHistory.setEnabled(v) } }
+    Row(Modifier.fillMaxWidth().clickable { set(!on) }.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("Import listening history", color = Color.White)
+            Text("Songs you play on JioSaavn and Amazon count in your stats, mixes and For you. Turning this off removes them.",
+                color = RiffMuted, style = MaterialTheme.typography.bodySmall)
+        }
+        androidx.compose.material3.Switch(checked = on, onCheckedChange = set,
+            colors = androidx.compose.material3.SwitchDefaults.colors(checkedTrackColor = RiffGreen))
+    }
 }
 
 /** Bottom-bar tab, shown only once something has synced. */
@@ -84,7 +102,7 @@ fun JioSaavnTab(onOpenPlaylist: (String) -> Unit) {
                 }
             }
         }
-        for ((cat, title) in listOf("mix" to "Your daily mixes", "topic" to "Mixes for you", "playlist" to "Your playlists")) {
+        for ((cat, title) in listOf("recent" to "Recently played on JioSaavn", "mix" to "Your daily mixes", "topic" to "Mixes for you", "playlist" to "Your playlists")) {
             val row = synced.filter { it.category == cat }
             if (row.isEmpty()) continue
             item(key = "h-$cat") { SectionHeader(title) }

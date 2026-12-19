@@ -356,6 +356,7 @@ fun LibrarySettingsScreen(
         item { SectionHeader("Connected accounts") }
         item { JioSaavnRow(onOpenJioSaavn) }
         item { AmazonMusicRow(onOpenAmazon) }
+        item { ImportHistoryRow() }
 
         item { SectionHeader("App") }
         item { AppUpdatesRow(onOpenUpdates) }

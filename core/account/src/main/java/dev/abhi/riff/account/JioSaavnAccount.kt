@@ -81,7 +81,21 @@ object JioSaavnAccount {
                     out += probe("$key webapi.get(url)", "webapi.get", "token=${enc(t)}&type=mix&p=1&n=50&includeMetaTags=0")
                 }
             }
+            // Recently played: any launch section named like history/recent, plus candidate calls.
+            out += Probe("launch sections", launch.keys().asSequence().take(40).joinToString(), true)
+            launch.keys().asSequence().filter { Regex("hist|recent", RegexOption.IGNORE_CASE).containsMatchIn(it) }.forEach { k ->
+                val v = launch.opt(k)
+                val first = (v as? JSONArray)?.opt(0) ?: (v as? JSONObject)
+                out += Probe("history: launch.$k", when (v) {
+                    is JSONArray -> "${v.length()} items"
+                    is JSONObject -> "object, keys: " + v.keys().asSequence().take(12).joinToString()
+                    else -> "empty"
+                } + ((first as? JSONObject)?.let { " · first keys: " + it.keys().asSequence().take(16).joinToString() } ?: ""), true)
+            }
         }.onFailure { out += Probe("launch", "failed: ${it.javaClass.simpleName}", false) }
+        for (call in listOf("webapi.getHistory", "user.getHistory", "history.get", "library.getHistory")) {
+            out += probe("history: $call", call, "n=50&p=1")
+        }
         out
     }
 

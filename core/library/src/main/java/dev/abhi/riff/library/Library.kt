@@ -81,7 +81,7 @@ object Library {
             if (initialized) return
             val app = context.applicationContext
             db = Room.databaseBuilder(app, LibraryDb::class.java, "library.db")
-                .addMigrations(LibraryDb.MIGRATION_1_2)
+                .addMigrations(LibraryDb.MIGRATION_1_2, LibraryDb.MIGRATION_2_3)
                 .build()
             prefs = app.getSharedPreferences("library", Context.MODE_PRIVATE)
             _wifiOnly.value = prefs.getBoolean("wifi_only", true)
@@ -229,6 +229,21 @@ object Library {
     }
 
     suspend fun clearHistory() = dao.clearHistory()
+
+    /** Plays from another service (JioSaavn, Amazon): counted in stats and taste, tagged with [source]. */
+    suspend fun importPlays(source: String, plays: List<Pair<Track, Long>>, genreOf: (String) -> String? = { null }) {
+        if (plays.isEmpty()) return
+        dao.upsertTracks(plays.map { it.first.toEntity() })
+        plays.forEach { (t, at) ->
+            val hour = java.util.Calendar.getInstance().apply { timeInMillis = at }.get(java.util.Calendar.HOUR_OF_DAY)
+            val ms = t.durationSec * 1000
+            dao.insertPlayEvent(PlayEventEntity(videoId = t.videoId, playedAt = at, listenedMs = ms, durationMs = ms,
+                skipped = false, completed = true, hour = hour, driving = false, genre = genreOf(t.videoId), source = source))
+        }
+    }
+
+    suspend fun clearImportedPlays() = dao.clearImportedPlays()
+    suspend fun importedCount(source: String) = dao.importedCount(source)
 
     // ---------- Downloads (state only; the downloader lives in core:playback) ----------
 

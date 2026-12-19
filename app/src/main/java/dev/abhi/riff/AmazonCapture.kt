@@ -111,7 +111,7 @@ object AmazonCapture {
         val cookie = AmazonMusicAccount.cookie() ?: return listOf(JioSaavnAccount.Probe("Session", "not connected", false))
         captured.clear()
         val web = start(context, cookie)
-        val pages = listOf("my/playlists", "my/songs", "my/library")
+        val pages = listOf("my/playlists", "my/songs", "my/recently-played", "")
         val out = mutableListOf<JioSaavnAccount.Probe>()
         try {
             for (p in pages) {
@@ -120,10 +120,13 @@ object AmazonCapture {
                 delay(14_000)
                 withContext(Dispatchers.Main) { web.evaluateJavascript("window.scrollTo(0, document.body.scrollHeight)", null) }
                 delay(4_000)
-                out += JioSaavnAccount.Probe("page $p", "${captured.size - before} responses captured", captured.size > before)
+                out += JioSaavnAccount.Probe("page ${p.ifBlank { "home" }}", "${captured.size - before} responses captured", captured.size > before)
             }
         } finally { stop(web) }
         val snapshot = synchronized(captured) { captured.toList() }
+        val bodies = snapshot.map { it.second }
+        val recent = AmazonSync.recentRows(bodies).size
+        out += JioSaavnAccount.Probe("recently played", "$recent songs · ${AmazonSync.recentHeadings(bodies)} 'recently played' headings", recent > 0)
         snapshot.distinctBy { it.first.substringBefore('?') }.take(14).forEach { (url, body) ->
             out += JioSaavnAccount.Probe(url.substringBefore('?').substringAfter("://").take(70), shape(body), true)
         }

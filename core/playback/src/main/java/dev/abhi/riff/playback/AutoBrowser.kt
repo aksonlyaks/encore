@@ -64,8 +64,8 @@ class AutoBrowser(private val context: Context) {
         )
         "tab:home" -> home()
         "tab:library" -> library()
-        "jiosaavn" -> JioSaavnSync.synced.value.filter { it.category == "playlist" || it.category == "liked" }.map { j ->
-            folder("pl:${j.playlistId}", j.name, if (j.category == "liked") "Liked on JioSaavn" else "JioSaavn playlist",
+        "jiosaavn" -> JioSaavnSync.synced.value.filter { it.category == "recent" || it.category == "playlist" || it.category == "liked" }.map { j ->
+            folder("pl:${j.playlistId}", j.name, when (j.category) { "liked" -> "Liked on JioSaavn"; "recent" -> "Played on JioSaavn"; else -> "JioSaavn playlist" },
                 ArtworkProvider.art(context, j.image))
         }
         "tab:genres" -> Genres.all.map { g ->
@@ -152,7 +152,7 @@ class AutoBrowser(private val context: Context) {
         return listOf(
             folder("liked", "Liked songs", "${liked.size} songs", ArtworkProvider.art(context, liked.firstOrNull()?.thumbnailUrl), group = "Your music"),
             folder("downloads", "Downloads", "${downloads.size} songs", ArtworkProvider.art(context, downloads.firstOrNull()?.thumbnailUrl), group = "Your music"),
-        ) + (if (saavn.any { it.category == "playlist" || it.category == "liked" }) listOf(
+        ) + (if (saavn.any { it.category == "recent" || it.category == "playlist" || it.category == "liked" }) listOf(
             folder("jiosaavn", "JioSaavn", "Your playlists and liked songs", ArtworkProvider.art(context, saavn.firstOrNull { it.category == "liked" }?.image ?: saavn.first().image),
                 group = "Your music", childStyle = STYLE_GRID),
         ) else emptyList()) + playlists.take(MAX).map { p ->

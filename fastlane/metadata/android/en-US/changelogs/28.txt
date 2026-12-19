@@ -1,0 +1,5 @@
+Listening history from JioSaavn and Amazon Music
+- Each sync now reads your recently played songs and adds them to Encore's stats, taste profile, Daily Mixes and For you
+- "Recently played on JioSaavn" row in the JioSaavn tab and Android Auto; "Amazon · Recently played" playlist
+- Settings › Connected accounts › Import listening history (turn off to remove imported plays)
+- Test reports show what history each service returns

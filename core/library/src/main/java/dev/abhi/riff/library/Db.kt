@@ -80,6 +80,8 @@ data class PlayEventEntity(
     val driving: Boolean,
     /** Genre id when played from a genre mix, else null. */
     val genre: String?,
+    /** Where the play happened: null = in Encore, else "jiosaavn" / "amazon" (imported history). */
+    val source: String? = null,
 )
 
 data class TrackCount(
@@ -364,6 +366,9 @@ interface LibraryDao {
     @Query("SELECT COUNT(*) FROM play_events") fun playEventCount(): Flow<Int>
 
     @Query("DELETE FROM play_events") suspend fun clearPlayEvents()
+
+    @Query("DELETE FROM play_events WHERE source IS NOT NULL") suspend fun clearImportedPlays()
+    @Query("SELECT COUNT(*) FROM play_events WHERE source = :source") suspend fun importedCount(source: String): Int
 }
 
 @Database(
@@ -371,7 +376,7 @@ interface LibraryDao {
         TrackEntity::class, LikeEntity::class, PlaylistEntity::class, PlaylistTrackEntity::class,
         HistoryEntity::class, DownloadEntity::class, PendingActionEntity::class, PlayEventEntity::class,
     ],
-    version = 2,
+    version = 3,
     exportSchema = false,
 )
 abstract class LibraryDb : RoomDatabase() {
@@ -389,6 +394,13 @@ abstract class LibraryDb : RoomDatabase() {
                 )
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_videoId` ON `play_events` (`videoId`)")
                 db.execSQL("CREATE INDEX IF NOT EXISTS `index_play_events_playedAt` ON `play_events` (`playedAt`)")
+            }
+        }
+
+        /** v0.10.3: imported JioSaavn / Amazon history is tagged with its source. */
+        val MIGRATION_2_3 = object : androidx.room.migration.Migration(2, 3) {
+            override fun migrate(db: androidx.sqlite.db.SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE `play_events` ADD COLUMN `source` TEXT")
             }
         }
     }

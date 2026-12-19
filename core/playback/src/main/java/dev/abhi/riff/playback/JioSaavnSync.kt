@@ -55,7 +55,8 @@ object JioSaavnSync {
     private lateinit var cacheFile: File
     private val cache = mutableMapOf<String, Track?>()
 
-    private class Collection(val key: String, val name: String, val songs: List<PlaylistImport.Source>, val category: String, val image: String?)
+    private class Collection(val key: String, val name: String, val songs: List<PlaylistImport.Source>, val category: String, val image: String?,
+                             val times: List<Long?> = emptyList())
 
     fun init(context: Context) {
         if (::prefs.isInitialized) return
@@ -106,6 +107,9 @@ object JioSaavnSync {
                     if (key == "mixes") "mix" else "topic", big(m.optString("image")))
             }
         }
+        _status.value = _status.value.copy(step = "Reading your recently played")
+        val (recent, times) = runCatching { history(launch) }.getOrDefault(emptyList<PlaylistImport.Source>() to emptyList())
+        if (recent.isNotEmpty()) collections += Collection("recent", "Recently played", recent, "recent", null, times)
         val lib = JioSaavnAccount.call("library.getAll")
         val playlists = lib.optJSONArray("playlist") ?: JSONArray()
         for (i in 0 until playlists.length()) {
@@ -140,10 +144,11 @@ object JioSaavnSync {
 
         val total = collections.sumOf { it.songs.size }
         var done = 0
+        var historyAdded = 0
         val gate = Semaphore(3)
         for (c in collections) {
             _status.value = _status.value.copy(step = "Matching ${c.name}", done = done, total = total)
-            val tracks = coroutineScope {
+            val matched = coroutineScope {
                 c.songs.map { s ->
                     async {
                         val t = gate.withPermit { matchCached(s) }
@@ -152,7 +157,12 @@ object JioSaavnSync {
                         t
                     }
                 }.awaitAll()
-            }.filterNotNull().distinctBy { it.videoId }
+            }
+            val tracks = matched.filterNotNull().distinctBy { it.videoId }
+            if (c.category == "recent") {
+                val idx = matched.indices.filter { matched[it] != null }
+                historyAdded = ExternalHistory.record("jiosaavn", idx.map { matched[it]!! }, idx.map { c.times.getOrNull(it) })
+            }
             writePlaylist(c, tracks)
             saveCache()
         }
@@ -172,10 +182,60 @@ object JioSaavnSync {
         }
         val mixes = collections.count { it.key.startsWith("mixes") || it.key.startsWith("topic_mixes") }
         val pls = collections.count { it.key.startsWith("playlist:") }
-        val summary = "$mixes mixes · $pls playlists · ${likedSongs.size} liked songs"
+        val summary = "$mixes mixes · $pls playlists · ${likedSongs.size} liked songs" +
+            (if (recent.isNotEmpty()) " · ${recent.size} recently played (+$historyAdded to stats)" else "")
         val now = System.currentTimeMillis()
         prefs.edit().putLong("last", now).putString("summary", summary).apply()
         _status.value = Status(lastSync = now, summary = summary)
+    }
+
+    /**
+     * Recently played, newest first. Taken from a launch-data section whose name mentions history/recent,
+     * else from the first history call that answers. Play times are used when the items carry them.
+     */
+    private fun history(launch: JSONObject): Pair<List<PlaylistImport.Source>, List<Long?>> {
+        val arrays = mutableListOf<JSONArray>()
+        launch.keys().asSequence().filter { HISTORY_KEY.containsMatchIn(it) }.forEach { k -> listOf(launch.opt(k)).forEach { v -> arrayIn(v)?.let(arrays::add) } }
+        if (arrays.none { it.length() > 0 }) for (call in HISTORY_CALLS) {
+            val a = runCatching { arrayIn(JioSaavnAccount.call(call, "n=50&p=1")) }.getOrNull()
+            if (a != null && a.length() > 0) { arrays += a; break }
+        }
+        val arr = arrays.firstOrNull { it.length() > 0 } ?: return emptyList<PlaylistImport.Source>() to emptyList()
+        val songs = mutableListOf<PlaylistImport.Source>()
+        val times = mutableListOf<Long?>()
+        val ids = mutableListOf<Pair<String, Long?>>()
+        for (i in 0 until minOf(arr.length(), 100)) {
+            val v = arr.opt(i)
+            val o = v as? JSONObject
+            if (o != null && o.optString("type", "song") != "song") continue
+            if (o != null && o.optString("title").isNotBlank()) { songs += PlaylistImport.jioSaavnSource(o); times += timeOf(o) }
+            else idOf(v)?.let { ids += it to (o?.let(::timeOf)) }
+        }
+        if (songs.isEmpty() && ids.isNotEmpty()) ids.chunked(50).forEach { chunk ->
+            val got = runCatching { JioSaavnAccount.call("song.getDetails", "pids=${enc(chunk.joinToString(",") { it.first })}") }.getOrNull()
+            val byId = mutableMapOf<String, JSONObject>()
+            got?.optJSONArray("songs")?.let { a -> for (j in 0 until a.length()) a.optJSONObject(j)?.let { byId[it.optString("id")] = it } }
+            chunk.forEach { (id, t) -> byId[id]?.let { songs += PlaylistImport.jioSaavnSource(it); times += t } }
+        }
+        val keep = songs.indices.filter { songs[it].title.isNotBlank() }
+        return keep.map { songs[it] } to keep.map { times[it] }
+    }
+
+    private fun arrayIn(v: Any?): JSONArray? = when (v) {
+        is JSONArray -> v
+        is JSONObject -> listOf("list", "songs", "data", "history", "items").firstNotNullOfOrNull { v.optJSONArray(it) }
+        else -> null
+    }
+
+    /** A play time in ms from common field names (seconds or ms), else null. */
+    private fun timeOf(o: JSONObject): Long? {
+        val more = o.optJSONObject("more_info")
+        for (k in listOf("played_at", "last_played", "lastPlayed", "timestamp", "ts", "time", "added_on")) {
+            val raw = o.opt(k) ?: more?.opt(k) ?: continue
+            val n = raw.toString().toLongOrNull() ?: continue
+            return if (n < 10_000_000_000L) n * 1000 else n
+        }
+        return null
     }
 
     private suspend fun matchCached(s: PlaylistImport.Source): Track? {
@@ -224,11 +284,14 @@ object JioSaavnSync {
 
     private fun publish() {
         val map = runCatching { JSONObject(prefs.getString("map", "{}") ?: "{}") }.getOrDefault(JSONObject())
-        val order = listOf("mix", "topic", "playlist", "liked")
+        val order = listOf("recent", "mix", "topic", "playlist", "liked")
         _synced.value = map.keys().asSequence().mapNotNull { k -> map.optJSONObject(k) }.map {
             Synced(it.optString("id"), it.optString("name"), it.optString("cat"), it.optString("img").ifBlank { null })
         }.filter { it.playlistId.isNotBlank() }.sortedBy { order.indexOf(it.category) }.toList()
     }
+
+    private val HISTORY_KEY = Regex("hist|recent", RegexOption.IGNORE_CASE)
+    private val HISTORY_CALLS = listOf("webapi.getHistory", "user.getHistory", "history.get", "library.getHistory")
 
     private fun big(url: String) = url.ifBlank { null }?.replace("150x150", "500x500")?.replace("50x50", "500x500")
 

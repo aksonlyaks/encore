@@ -1,0 +1,1 @@
+JioSaavn sync: connect your JioSaavn account (Settings › Connected accounts) and your Daily Mixes, topic mixes, playlists and liked songs are copied into Library as "JioSaavn · …" playlists, played from YouTube Music. Refreshed daily; kept on your phone after you disconnect.

@@ -149,12 +149,7 @@ object PlaylistImport {
             name = unescape(json.optString("title").ifBlank { name })
             val list = json.optJSONArray("list") ?: break
             for (i in 0 until list.length()) {
-                val s = list.optJSONObject(i) ?: continue
-                val info = s.optJSONObject("more_info")
-                val artists = info?.optJSONObject("artistMap")?.optJSONArray("primary_artists")
-                val artist = artists?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") } }
-                    ?.joinToString(", ").orEmpty().ifBlank { s.optString("subtitle").substringBefore(" - ") }
-                songs += Source(unescape(s.optString("title")), unescape(artist), info?.optString("duration")?.toLongOrNull() ?: 0)
+                songs += jioSaavnSource(list.optJSONObject(i) ?: continue)
             }
             val count = json.optString("list_count").toIntOrNull() ?: songs.size
             if (list.length() == 0 || songs.size >= count || type == "album") break
@@ -170,6 +165,15 @@ object PlaylistImport {
             )
         }
         return SourceList(name, "JioSaavn", songs)
+    }
+
+    /** One song object from JioSaavn's web API. */
+    fun jioSaavnSource(s: JSONObject): Source {
+        val info = s.optJSONObject("more_info")
+        val artists = info?.optJSONObject("artistMap")?.optJSONArray("primary_artists")
+        val artist = artists?.let { a -> (0 until a.length()).mapNotNull { a.optJSONObject(it)?.optString("name") } }
+            ?.joinToString(", ").orEmpty().ifBlank { s.optString("subtitle").substringBefore(" - ") }
+        return Source(unescape(s.optString("title")), unescape(artist), info?.optString("duration")?.toLongOrNull() ?: 0)
     }
 
     private fun spotify(url: String): SourceList {
@@ -233,7 +237,7 @@ object PlaylistImport {
     private fun query(s: Source) = (s.title.substringBefore(" (From").substringBefore(" (from") + " " +
         s.artist.split(',', '&').firstOrNull().orEmpty()).trim()
 
-    private suspend fun match(s: Source): Match {
+    suspend fun match(s: Source): Match {
         val results = runCatching { YouTubeMusic.searchSongs(query(s)) }.getOrDefault(emptyList()).take(8)
         val best = results.maxByOrNull { score(s, it) } ?: return Match(s, null, Quality.MISSING)
         val sc = score(s, best)

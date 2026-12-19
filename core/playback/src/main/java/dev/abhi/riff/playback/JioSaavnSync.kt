@@ -1,0 +1,203 @@
+package dev.abhi.riff.playback
+
+import android.content.Context
+import android.content.SharedPreferences
+import dev.abhi.riff.account.JioSaavnAccount
+import dev.abhi.riff.library.Library
+import dev.abhi.riff.youtube.Track
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+
+/**
+ * Copies the user's JioSaavn library into local Encore playlists ("JioSaavn · …"):
+ * personal and topic mixes, their own playlists and liked songs, each song matched on YouTube Music.
+ * Everything is stored locally, so it stays after Disconnect (only the cookie is removed).
+ */
+object JioSaavnSync {
+    private const val PREFIX = "JioSaavn · "
+    private const val DAY_MS = 20 * 60 * 60 * 1000L
+
+    data class Status(
+        val running: Boolean = false,
+        val step: String = "",
+        val done: Int = 0,
+        val total: Int = 0,
+        val lastSync: Long = 0,
+        val summary: String = "",
+        val error: String? = null,
+    )
+
+    private val _status = MutableStateFlow(Status())
+    val status: StateFlow<Status> = _status
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private var job: Job? = null
+    private lateinit var prefs: SharedPreferences
+    private lateinit var cacheFile: File
+    private val cache = mutableMapOf<String, Track?>()
+
+    private class Collection(val key: String, val name: String, val songs: List<PlaylistImport.Source>)
+
+    fun init(context: Context) {
+        if (::prefs.isInitialized) return
+        prefs = context.getSharedPreferences("jiosaavn_sync", Context.MODE_PRIVATE)
+        cacheFile = File(context.filesDir, "jiosaavn_matches.json")
+        _status.value = Status(lastSync = prefs.getLong("last", 0), summary = prefs.getString("summary", "").orEmpty())
+        runCatching {
+            val o = JSONObject(cacheFile.readText())
+            o.keys().forEach { k ->
+                val t = o.optJSONObject(k)
+                cache[k] = t?.let { Track(it.getString("v"), it.getString("t"), it.getString("a"), it.optLong("d"), it.optString("i").ifBlank { null }) }
+            }
+        }
+    }
+
+    /** Daily refresh when connected (mixes change every day). */
+    fun syncIfDue() {
+        if (JioSaavnAccount.cookie() == null || job?.isActive == true) return
+        if (System.currentTimeMillis() - prefs.getLong("last", 0) > DAY_MS) start()
+    }
+
+    fun start() {
+        if (job?.isActive == true) return
+        job = scope.launch {
+            _status.value = _status.value.copy(running = true, step = "Reading your JioSaavn library", done = 0, total = 0, error = null)
+            runCatching { sync() }.onFailure { e ->
+                val msg = e.message.orEmpty()
+                _status.value = _status.value.copy(
+                    running = false,
+                    error = if ("login" in msg.lowercase()) "JioSaavn signed you out — connect again to keep syncing." else "Sync stopped: ${msg.ifBlank { e.javaClass.simpleName }}",
+                )
+            }
+        }
+    }
+
+    private suspend fun sync() {
+        val launch = JioSaavnAccount.call("webapi.getLaunchData")
+        val collections = mutableListOf<Collection>()
+        for (key in listOf("mixes", "topic_mixes")) {
+            val arr = launch.optJSONArray(key) ?: continue
+            for (i in 0 until arr.length()) {
+                val m = arr.optJSONObject(i) ?: continue
+                val id = m.optString("id").ifBlank { continue }
+                val songs = runCatching { songsOf(JioSaavnAccount.call("mix.getDetails", "listid=${enc(id)}&n=50&p=1")) }.getOrDefault(emptyList())
+                if (songs.isNotEmpty()) collections += Collection("$key:${m.optString("title")}", unescape(m.optString("title")), songs)
+            }
+        }
+        val lib = JioSaavnAccount.call("library.getAll")
+        val playlists = lib.optJSONArray("playlist") ?: JSONArray()
+        for (i in 0 until playlists.length()) {
+            val id = idOf(playlists.opt(i)) ?: continue
+            var name = "Playlist"
+            val songs = mutableListOf<PlaylistImport.Source>()
+            var page = 1
+            while (page <= 10) {
+                val p = runCatching { JioSaavnAccount.call("playlist.getDetails", "listid=${enc(id)}&n=100&p=$page") }.getOrNull() ?: break
+                name = unescape(p.optString("title").ifBlank { name })
+                val got = songsOf(p)
+                songs += got
+                if (got.isEmpty() || songs.size >= (p.optString("list_count").toIntOrNull() ?: 0)) break
+                page++
+            }
+            if (songs.isNotEmpty()) collections += Collection("playlist:$id", name, songs)
+        }
+        val liked = lib.optJSONArray("song") ?: JSONArray()
+        val likedSongs = mutableListOf<PlaylistImport.Source>()
+        val ids = mutableListOf<String>()
+        for (i in 0 until liked.length()) {
+            val v = liked.opt(i)
+            if (v is JSONObject && v.optString("title").isNotBlank()) likedSongs += PlaylistImport.jioSaavnSource(v) else idOf(v)?.let(ids::add)
+        }
+        ids.chunked(50).forEach { chunk ->
+            runCatching { songsOf(JioSaavnAccount.call("song.getDetails", "pids=${enc(chunk.joinToString(","))}"), "songs") }
+                .getOrNull()?.let(likedSongs::addAll)
+        }
+        if (likedSongs.isNotEmpty()) collections += Collection("liked", "Liked songs", likedSongs)
+
+        val total = collections.sumOf { it.songs.size }
+        var done = 0
+        val gate = Semaphore(3)
+        for (c in collections) {
+            _status.value = _status.value.copy(step = "Matching ${c.name}", done = done, total = total)
+            val tracks = coroutineScope {
+                c.songs.map { s ->
+                    async {
+                        val t = gate.withPermit { matchCached(s) }
+                        synchronized(this@JioSaavnSync) { done++ }
+                        _status.value = _status.value.copy(done = done)
+                        t
+                    }
+                }.awaitAll()
+            }.filterNotNull().distinctBy { it.videoId }
+            writePlaylist(c, tracks)
+            saveCache()
+        }
+        val mixes = collections.count { it.key.startsWith("mixes") || it.key.startsWith("topic_mixes") }
+        val pls = collections.count { it.key.startsWith("playlist:") }
+        val summary = "$mixes mixes · $pls playlists · ${likedSongs.size} liked songs"
+        val now = System.currentTimeMillis()
+        prefs.edit().putLong("last", now).putString("summary", summary).apply()
+        _status.value = Status(lastSync = now, summary = summary)
+    }
+
+    private suspend fun matchCached(s: PlaylistImport.Source): Track? {
+        val key = "${s.title}|${s.artist}|${s.durationSec}".lowercase()
+        synchronized(cache) { if (key in cache) return cache[key] }
+        val m = PlaylistImport.match(s)
+        val t = if (m.quality == PlaylistImport.Quality.MISSING) null else m.track
+        synchronized(cache) { cache[key] = t }
+        return t
+    }
+
+    /** Replaces the local copy of [c] (one Encore playlist per JioSaavn list). */
+    private suspend fun writePlaylist(c: Collection, tracks: List<Track>) {
+        if (tracks.isEmpty()) return
+        val map = JSONObject(prefs.getString("map", "{}") ?: "{}")
+        map.optString(c.key).takeIf { it.isNotBlank() }?.let { old ->
+            if (Library.playlist(old).first() != null) Library.deletePlaylist(old)
+        }
+        val id = Library.createPlaylist(PREFIX + c.name)
+        tracks.forEach { Library.addToPlaylist(id, it) }
+        map.put(c.key, id)
+        prefs.edit().putString("map", map.toString()).apply()
+    }
+
+    private fun saveCache() = runCatching {
+        val o = JSONObject()
+        synchronized(cache) {
+            cache.forEach { (k, t) ->
+                o.put(k, t?.let { JSONObject().put("v", it.videoId).put("t", it.title).put("a", it.artist).put("d", it.durationSec).put("i", it.thumbnailUrl ?: "") } ?: JSONObject.NULL)
+            }
+        }
+        cacheFile.writeText(o.toString())
+    }
+
+    private fun songsOf(json: JSONObject, key: String = "list"): List<PlaylistImport.Source> {
+        val list = json.optJSONArray(key) ?: return emptyList()
+        return (0 until list.length()).mapNotNull { list.optJSONObject(it)?.let(PlaylistImport::jioSaavnSource) }
+            .filter { it.title.isNotBlank() }
+    }
+
+    private fun idOf(v: Any?): String? = when (v) {
+        is String -> v.ifBlank { null }
+        is Number -> v.toString()
+        is JSONObject -> v.optString("id").ifBlank { null }
+        else -> null
+    }
+
+    private fun enc(s: String) = java.net.URLEncoder.encode(s, "UTF-8")
+    private fun unescape(s: String) = s.replace("&quot;", "\"").replace("&amp;", "&").replace("&#039;", "'").replace("&#39;", "'")
+}

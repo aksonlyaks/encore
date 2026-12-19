@@ -125,6 +125,15 @@ object JioSaavnAccount {
         } finally { c.disconnect() }
     }
 
+    /** Signed-in API call; throws on HTTP or API errors. */
+    fun call(call: String, params: String = ""): JSONObject {
+        val (code, body) = get(api(call, params))
+        if (code !in 200..299) error("JioSaavn HTTP $code")
+        val json = JSONObject(body)
+        json.optJSONObject("error")?.let { error(it.optString("msg").ifBlank { "JioSaavn error" }) }
+        return json
+    }
+
     private fun api(call: String, params: String) = "https://www.jiosaavn.com/api.php?__call=$call" +
         (if (params.isBlank()) "" else "&$params") + "&ctx=web6dot0&api_version=4&_format=json&_marker=0"
 

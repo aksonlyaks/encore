@@ -50,6 +50,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.abhi.riff.account.JioSaavnAccount
+import dev.abhi.riff.playback.JioSaavnSync
+import androidx.compose.material3.LinearProgressIndicator
+import android.text.format.DateUtils
 import kotlinx.coroutines.launch
 
 /** Settings row for the JioSaavn beta. */
@@ -74,6 +77,7 @@ fun JioSaavnRow(onClick: () -> Unit) {
 @Composable
 fun JioSaavnScreen(onBack: () -> Unit) {
     val connected by JioSaavnAccount.connected.collectAsStateWithLifecycle()
+    val sync by JioSaavnSync.status.collectAsStateWithLifecycle()
     var signingIn by remember { mutableStateOf(false) }
     var link by remember { mutableStateOf("") }
     var testing by remember { mutableStateOf(false) }
@@ -89,6 +93,7 @@ fun JioSaavnScreen(onBack: () -> Unit) {
             } else {
                 JioSaavnAccount.save(cookie)
                 probes = emptyList()
+                JioSaavnSync.start()
             }
         })
         return
@@ -106,7 +111,8 @@ fun JioSaavnScreen(onBack: () -> Unit) {
         item {
             Text(
                 "Sign in on JioSaavn's own page. Encore keeps only the session cookie, encrypted on this phone, " +
-                    "and sends it only to jiosaavn.com. Songs still play from YouTube Music.",
+                    "and sends it only to jiosaavn.com. Your mixes, playlists and liked songs are copied into Library › Playlists " +
+                    "as \"JioSaavn · …\" and play from YouTube Music. They stay on this phone even after you disconnect.",
                 color = RiffMuted, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 16.dp),
             )
         }
@@ -123,7 +129,32 @@ fun JioSaavnScreen(onBack: () -> Unit) {
                 }
             }
         }
-        item { SectionHeader("Test") }
+        item { SectionHeader("Sync") }
+        item {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
+                when {
+                    sync.running -> {
+                        Text(sync.step + if (sync.total > 0) " · ${sync.done}/${sync.total}" else "", color = Color.White)
+                        Spacer(Modifier.width(4.dp))
+                        if (sync.total > 0) LinearProgressIndicator(progress = { sync.done / sync.total.toFloat() },
+                            color = RiffGreen, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                        else LinearProgressIndicator(color = RiffGreen, modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+                    }
+                    sync.lastSync > 0 -> Text(
+                        "${sync.summary} · synced " + DateUtils.getRelativeTimeSpanString(sync.lastSync),
+                        color = Color.White,
+                    )
+                    else -> Text("Not synced yet", color = RiffMuted)
+                }
+                sync.error?.let { Text(it, color = Color(0xFFFF8A80), style = MaterialTheme.typography.bodySmall) }
+                if (connected && !sync.running) {
+                    OutlinedButton(onClick = { JioSaavnSync.start() }, modifier = Modifier.padding(top = 8.dp)) { Text("Sync now") }
+                }
+                Text("Mixes refresh once a day while connected.", color = RiffMuted, style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(top = 8.dp))
+            }
+        }
+        item { SectionHeader("Troubleshooting") }
         item {
             OutlinedTextField(
                 value = link, onValueChange = { link = it }, singleLine = false,

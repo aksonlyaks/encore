@@ -45,6 +45,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - `TvPersonal` (core/account): opt-in; reports plays to YouTube history through the TV `player` response's `videostatsPlaybackUrl` (+ `ver=2&cpn=…`), and reads personal radio from TV `next` (only tiles whose watchEndpoint playlistId starts with `RD`). Untested against a live account from the build sandbox — Settings shows the last report result.
 - `PlaylistImport` (core/playback): JioSaavn `api.php?__call=webapi.get&token=…`, Spotify embed page `__NEXT_DATA__` `trackList`, schema.org `ld+json` (Gaana, Apple Music), YouTube via `Browse.playlist`; matched on YouTube Music by title words + artist + length (±4 s). Share intent `ACTION_SEND text/plain` opens it.
 - `JioSaavnAccount` (core/account, beta): WebView sign-in on jiosaavn.com → cookie in `SecureStore("jiosaavn")`, WebView copies expired; sent only to jiosaavn.com (also by `PlaylistImport`). `test()` probes `webapi.get` for a pasted link plus candidate calls and reports only HTTP codes, key names, list sizes and cookie names.
+- `JioSaavnSync` (core/playback): `webapi.getLaunchData` mixes/topic_mixes → `mix.getDetails listid`; `library.getAll` (song ids → `song.getDetails pids`, playlist ids → `playlist.getDetails listid`); matched via `PlaylistImport.match` with a disk cache (`jiosaavn_matches.json`); written as local playlists "JioSaavn · …" (replaced each sync, map in prefs `jiosaavn_sync`). Daily on app start while connected. Disconnect removes only the cookie — synced playlists stay.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -158,3 +159,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ### v0.9.9-beta
 - Connect JioSaavn (beta) in Settings › Connected accounts: WebView sign-in, encrypted cookie, Test report (counts/key names only), Disconnect; JioSaavn imports use the session
+
+### v0.9.9 — JioSaavn sync
+- Connected accounts › JioSaavn: sign in, then Daily/topic mixes, your playlists and liked songs are copied into local "JioSaavn · …" playlists (matched on YouTube Music, cached); daily refresh, Sync now, progress; kept after Disconnect

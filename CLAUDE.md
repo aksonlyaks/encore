@@ -49,6 +49,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - JioSaavn UI: `JioSaavnSync.synced` (category mix/topic/playlist/liked + cover) drives the Home "From JioSaavn" row, the JioSaavn bottom tab (only when non-empty) and Android Auto (Home "Your JioSaavn mixes" grid, Library › JioSaavn folder; synced playlists hidden from the generic Playlists list). Rotated mixes are deleted on sync. Settings › Library Sync now also syncs JioSaavn.
 - `AmazonMusicAccount` (experimental): WebView sign-in on music.amazon.in, encrypted cookie, `test()` reports `config.json` field presence only. No sync yet. `AmazonCapture` (app) loads the web player hidden with the session, hooks fetch/XHR to record the player's own API JSON; test reports shapes/interface names only. `AmazonSync` (app): `my/playlists` → playlist tiles (`primaryLink` deeplink with playlists/…), `my/songs` + each playlist page → `*RowItemElement` rows (primaryText title, secondaryText* artist/duration) → matched → local "Amazon · …" playlists; daily, Sync now (also Settings Sync now).
 - `ExternalHistory` (core/playback): imported plays are `play_events` rows with `source` = jiosaavn/amazon (null = played in Encore). Services give only a recent list, mostly without times, so each sync imports only songs above last sync's top two (`head_<source>` in prefs `external_history`), timed evenly since the last sync (first sync: across 3 days). Imported plays also get `history` rows with `source` (Library › History shows a `SourceBadge`); Home recents (`dao.recent`) and the 30 s repeat check ignore them. Switch off → `clearImportedPlays()` (play_events + history). JioSaavn history: launch-data sections named hist/recent, else candidate calls (`webapi.getHistory`, `user.getHistory`, …) — unconfirmed, see the Test report. Amazon: sections headed "Recently played" on `my/recently-played` or Home (rows or tiles linking a track).
+- Android Auto Home must stay short: while driving the head unit shows only the first few items of a list, so `AutoBrowser.home()` returns one play tile plus section folders (`home:moment`, `home:saavn`, `recent`, `home:mixes`, `picks`, `trending`), never flat song lists.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
 ## README screenshots
@@ -184,3 +185,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ### v0.10.4 — Imported history, labelled
 - Imported plays appear in Library › History with a JioSaavn/Amazon badge (DB v4 `history.source`, backfilled); Stats shows imported counts; service screens show the count + switch; Home recents stay Encore-only
+
+### v0.10.5 — Android Auto Home
+- Home tab is a grid of section folders instead of one long grouped list (the car only showed "For right now" while driving); folders reload their data if the cache is cold

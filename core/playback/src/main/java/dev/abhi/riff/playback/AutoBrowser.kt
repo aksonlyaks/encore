@@ -57,7 +57,7 @@ class AutoBrowser(private val context: Context) {
 
     suspend fun children(parentId: String): List<MediaItem> = when (parentId) {
         ROOT -> listOf(
-            folder("tab:home", "Home", childStyle = STYLE_LIST),
+            folder("tab:home", "Home", childStyle = STYLE_GRID, playableStyle = STYLE_GRID),
             folder("tab:library", "Library", childStyle = STYLE_GRID),
             folder("tab:genres", "Genres", playableStyle = STYLE_GRID),
             folder("tab:radio", "Radio", playableStyle = STYLE_LIST),
@@ -67,6 +67,19 @@ class AutoBrowser(private val context: Context) {
         "jiosaavn" -> JioSaavnSync.synced.value.filter { it.category == "recent" || it.category == "playlist" || it.category == "liked" }.map { j ->
             folder("pl:${j.playlistId}", j.name, when (j.category) { "liked" -> "Liked on JioSaavn"; "recent" -> "Played on JioSaavn"; else -> "JioSaavn playlist" },
                 ArtworkProvider.art(context, j.image))
+        }
+        "home:saavn" -> JioSaavnSync.synced.value.filter { it.category == "mix" || it.category == "topic" }.take(30).map { j ->
+            folder("pl:${j.playlistId}", j.name, if (j.category == "mix") "Daily mix" else "JioSaavn mix", ArtworkProvider.art(context, j.image))
+        }
+        "home:mixes" -> feedMixes(feed()).map { m ->
+            playable("mix:${m.videoId}:${m.playlistId}", m.title, m.subtitle, ArtworkProvider.art(context, m.thumbnailUrl))
+        }
+        "home:moment" -> { refreshDownloaded(); loadMoment(Moment.now(DriveDetector.driving.value)).take(MAX).map { song(it, "moment") } }
+        "trending" -> { refreshDownloaded(); loadTrending().take(MAX).map { song(it, "trending") } }
+        "picks" -> {
+            refreshDownloaded()
+            val recent = list("recent").distinctBy { it.videoId }.take(20)
+            loadQuickPicks(feed(), recent).take(MAX).map { song(it, "picks") }
         }
         "tab:genres" -> Genres.all.map { g ->
             playable("genre:${g.id}", g.name, "${g.name} Mix", ArtworkProvider.genre(context, g.id))
@@ -87,32 +100,38 @@ class AutoBrowser(private val context: Context) {
         }.getOrDefault(downloaded)
     }
 
+    /**
+     * Home is a short list of section folders, not one long flat list: while driving, Android Auto
+     * shows only the first few items of a list, so a flat Home showed just "For right now".
+     */
     private suspend fun home(): List<MediaItem> = kotlinx.coroutines.coroutineScope {
         val moment = Moment.now(DriveDetector.driving.value)
         val momentJob = async { loadMoment(moment) }
         val trendingJob = async { loadTrending() }
         val recent = list("recent").distinctBy { it.videoId }.take(20)
-        val feed = runCatching { TvMusicFeed.parse(File(context.filesDir, "home_feed.json").readText()).shelves }.getOrDefault(emptyList())
-        val mixes = feed.flatMap { it.items }.filterIsInstance<FeedItem.Mix>().distinctBy { it.playlistId }.take(20)
+        val feed = feed()
+        val mixes = feedMixes(feed)
         val picks = loadQuickPicks(feed, recent)
         val momentTracks = momentJob.await()
         val trendingTracks = trendingJob.await()
-        val forNow = "For right now · ${moment.label}"
-        refreshDownloaded()
-        (if (momentTracks.isNotEmpty()) {
-            listOf(playable("moment", moment.title, "${momentTracks.size} songs picked for now", ArtworkProvider.art(context, momentTracks.first().thumbnailUrl), group = forNow, style = STYLE_GRID)) +
-                momentTracks.take(15).map { song(it, "moment", forNow) }
-        } else emptyList()) +
-            JioSaavnSync.synced.value.filter { it.category == "mix" || it.category == "topic" }.take(20).map { j ->
-                folder("pl:${j.playlistId}", j.name, "JioSaavn mix", ArtworkProvider.art(context, j.image), group = "Your JioSaavn mixes", style = STYLE_GRID)
-            } +
-            recent.map { song(it, "recent", "Recently played", STYLE_GRID) } +
-            mixes.map { m ->
-                playable("mix:${m.videoId}:${m.playlistId}", m.title, m.subtitle, ArtworkProvider.art(context, m.thumbnailUrl), group = "Your mixes", style = STYLE_GRID)
-            } +
-            picks.take(40).map { song(it, "picks", "Quick picks") } +
-            trendingTracks.take(30).map { song(it, "trending", "Trending") }
+        val saavn = JioSaavnSync.synced.value.filter { it.category == "mix" || it.category == "topic" }
+        fun art(url: String?) = ArtworkProvider.art(context, url)
+        buildList {
+            if (momentTracks.isNotEmpty()) {
+                add(playable("moment", moment.title, "Play ${momentTracks.size} songs picked for now", art(momentTracks.first().thumbnailUrl), style = STYLE_GRID))
+                add(folder("home:moment", "For right now", "${moment.label} · ${momentTracks.size} songs", art(momentTracks.getOrNull(1)?.thumbnailUrl ?: momentTracks.first().thumbnailUrl), style = STYLE_GRID))
+            }
+            if (saavn.isNotEmpty()) add(folder("home:saavn", "Your JioSaavn mixes", "${saavn.size} mixes", art(saavn.first().image), childStyle = STYLE_GRID, style = STYLE_GRID))
+            if (recent.isNotEmpty()) add(folder("recent", "Recently played", "${recent.size} songs", art(recent.first().thumbnailUrl), style = STYLE_GRID))
+            if (mixes.isNotEmpty()) add(folder("home:mixes", "Your mixes", "${mixes.size} mixes", art(mixes.first().thumbnailUrl), childStyle = STYLE_GRID, style = STYLE_GRID))
+            if (picks.isNotEmpty()) add(folder("picks", "Quick picks", "${minOf(picks.size, 40)} songs", art(picks.first().thumbnailUrl), style = STYLE_GRID))
+            if (trendingTracks.isNotEmpty()) add(folder("trending", "Trending", "${minOf(trendingTracks.size, 30)} songs", art(trendingTracks.first().thumbnailUrl), style = STYLE_GRID))
+        }
     }
+
+    private fun feed() = runCatching { TvMusicFeed.parse(File(context.filesDir, "home_feed.json").readText()).shelves }.getOrDefault(emptyList())
+    private fun feedMixes(feed: List<dev.abhi.riff.account.FeedShelf>) =
+        feed.flatMap { it.items }.filterIsInstance<FeedItem.Mix>().distinctBy { it.playlistId }.take(20)
 
     private suspend fun loadMoment(m: Moment): List<Track> {
         momentCache?.takeIf { it.first == m && System.currentTimeMillis() - it.second < 30 * 60_000 }?.let { return it.third }

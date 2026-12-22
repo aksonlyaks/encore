@@ -1,0 +1,2 @@
+Android Auto Home fix
+- Home in the car is now a short set of section tiles (For right now, Your JioSaavn mixes, Recently played, Your mixes, Quick picks, Trending), so every section is reachable while driving

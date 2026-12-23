@@ -1,0 +1,1 @@
+- Queue shows songs in the order they will actually play when shuffle is on ("Next up · shuffled"); turning shuffle off shows the original order again

@@ -36,7 +36,8 @@ import dev.abhi.riff.youtube.Track
 @Composable
 fun QueueScreen(state: PlayerUiState, player: PlayerConnection, onClose: () -> Unit) {
     val current = state.currentIndex
-    val upNext = state.queue.withIndex().filter { it.index > current }
+    // Play order, so a shuffled queue is shown as it will actually play.
+    val upNext = state.upNextOrder.mapNotNull { i -> state.queue.getOrNull(i)?.let { IndexedValue(i, it) } }
 
     Column(
         Modifier.fillMaxSize().background(RiffBackground).clickable(enabled = false) {}
@@ -52,7 +53,7 @@ fun QueueScreen(state: PlayerUiState, player: PlayerConnection, onClose: () -> U
                 item { QueueRow(now, isCurrent = true, onClick = {}, onRemove = null, onMoveUp = null) }
             }
             item {
-                SectionHeader(if (state.radioSeed != null) "Next from radio" else "Next up")
+                SectionHeader((if (state.radioSeed != null) "Next from radio" else "Next up") + if (state.shuffle) " · shuffled" else "")
             }
             if (upNext.isEmpty()) {
                 item {
@@ -68,7 +69,8 @@ fun QueueScreen(state: PlayerUiState, player: PlayerConnection, onClose: () -> U
                     isCurrent = false,
                     onClick = { player.skipTo(index) },
                     onRemove = { player.removeAt(index) },
-                    onMoveUp = if (index > current + 1) ({ player.move(index, index - 1) }) else null,
+                    // Reordering applies to the list order; with shuffle on it wouldn't match what's shown.
+                    onMoveUp = if (!state.shuffle && index > current + 1) ({ player.move(index, index - 1) }) else null,
                 )
             }
         }

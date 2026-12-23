@@ -40,6 +40,8 @@ data class PlayerUiState(
     val error: String? = null,
     val queue: List<Track> = emptyList(),
     val currentIndex: Int = -1,
+    /** Queue indices of the songs after the current one, in the order they will play (shuffled when shuffle is on). */
+    val upNextOrder: List<Int> = emptyList(),
     val radioSeed: String? = null,
 )
 
@@ -148,6 +150,19 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
         }
     }
 
+    /** Walks the timeline from the current song using the player's own (shuffle) order, without wrapping. */
+    private fun upNextOrder(c: MediaController): List<Int> {
+        val tl = c.currentTimeline
+        if (tl.isEmpty) return emptyList()
+        val out = ArrayList<Int>()
+        var i = tl.getNextWindowIndex(c.currentMediaItemIndex, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+        while (i != androidx.media3.common.C.INDEX_UNSET && out.size < tl.windowCount) {
+            out += i
+            i = tl.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, c.shuffleModeEnabled)
+        }
+        return out
+    }
+
     private fun refresh() {
         val c = controller ?: return
         val item = c.currentMediaItem
@@ -171,6 +186,7 @@ class PlayerConnection(private val context: Context, private val scope: Coroutin
             error = if (c.playerError != null) _state.value.error else null,
             queue = (0 until c.mediaItemCount).map { c.getMediaItemAt(it).toTrack() },
             currentIndex = c.currentMediaItemIndex,
+            upNextOrder = upNextOrder(c),
             radioSeed = Browse.activeRadio?.seedVideoId,
         )
     }

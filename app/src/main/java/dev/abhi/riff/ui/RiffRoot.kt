@@ -174,7 +174,7 @@ fun RiffRoot(vm: MainViewModel) {
                             onOpenAi = { backStack += Route.AiMix(null) },
                             onOpenStats = { backStack += Route.Stats },
                         )
-                        Tab.Search -> SearchScreen(vm, onOpen = open)
+                        Tab.Search -> SearchScreen(vm, onOpen = open, onOpenGenre = { backStack += Route.Genre(it) })
                         Tab.JioSaavn -> JioSaavnTab(onOpenPlaylist = { backStack += Route.LibraryPlaylist(it) })
                         Tab.Library -> LibraryScreen(
                             vm,
@@ -219,6 +219,7 @@ fun RiffRoot(vm: MainViewModel) {
                         onSleep = { sleepSheet = true },
                         onInfo = { infoSheet = true },
                     )
+                    PlayerPlaylists(vm, playerState, onOpenQueue = { queueOpen = true }, onOpen = { c -> playerExpanded = false; open(c) })
                 },
             )
         }

@@ -33,6 +33,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -125,6 +126,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val home: StateFlow<HomeUiState> = _home.asStateFlow()
 
     // Library › For you, and Home language playlists.
+    /** Home "Your usuals" (most played this month, else recent) and artist stations (top artists + a seed song each). */
+    data class Station(val artist: String, val thumbnailUrl: String?, val seed: Track)
+    private val _usuals = MutableStateFlow<List<Track>>(emptyList())
+    val usuals: StateFlow<List<Track>> = _usuals.asStateFlow()
+    private val _stations = MutableStateFlow<List<Station>>(emptyList())
+    val stations: StateFlow<List<Station>> = _stations.asStateFlow()
+    /** Name of the list the current queue was started from (shown as "Playing from" in the player). */
+    private val _playingFrom = MutableStateFlow<String?>(null)
+    val playingFrom: StateFlow<String?> = _playingFrom.asStateFlow()
+    /** Playlists suggested for the song now playing: its film/album, its artist, its genre. */
+    private val _recommended = MutableStateFlow<Pair<String, List<MusicCollection>>>("" to emptyList())
+    val recommended: StateFlow<Pair<String, List<MusicCollection>>> = _recommended.asStateFlow()
+    private val recommendCache = java.util.concurrent.ConcurrentHashMap<String, List<MusicCollection>>()
+    private var recommendJob: Job? = null
     private val _forYou = MutableStateFlow<List<dev.abhi.riff.playback.ForYou.Smart>>(emptyList())
     val forYou: StateFlow<List<dev.abhi.riff.playback.ForYou.Smart>> = _forYou.asStateFlow()
     private val _languages = MutableStateFlow<List<String>>(emptyList())
@@ -193,7 +208,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun playMoment() {
         val tracks = _home.value.momentTracks
-        if (tracks.isNotEmpty()) play(tracks, 0, shuffle = false)
+        if (tracks.isNotEmpty()) play(tracks, 0, shuffle = false, from = "For right now · ${_home.value.moment.title}")
     }
 
     fun setTrendingRegion(code: String) {
@@ -321,6 +336,54 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun saveImport(name: String) { viewModelScope.launch { PlaylistImport.save(name) } }
 
+    /**
+     * Builds "Recommended for this song" for [track]: playlists for its film/album (taken from titles like
+     * `Song (From "Film")` or `Song - Film`), the main artist's hits, and its genre. Cached per song.
+     */
+    fun recommendFor(track: Track) {
+        // First = the song's id once loaded, "…id" while loading.
+        if (_recommended.value.first.removePrefix("…") == track.videoId) return
+        recommendCache[track.videoId]?.let { _recommended.value = track.videoId to it; return }
+        recommendJob?.cancel()
+        _recommended.value = "…${track.videoId}" to emptyList()
+        recommendJob = viewModelScope.launch {
+            delay(1200) // skip songs that are only passed through
+            val film = Regex("""\((?:From|from)\s+["“]([^"”]+)["”]\)""").find(track.title)?.groupValues?.get(1)
+                ?: Regex("""\s[-|]\s([^-|()]{3,40})$""").find(track.title)?.groupValues?.get(1)?.trim()
+            val artist = track.artist.substringBefore(",").substringBefore(" & ").substringBefore(" x ").trim()
+            val genre = dev.abhi.riff.playback.GenreResolver.cached(track.videoId)?.let { dev.abhi.riff.youtube.Genres.byId(it) }
+            val queries = listOfNotNull(
+                film?.let { "$it songs" },
+                artist.takeIf { it.isNotBlank() }?.let { "$it hits" },
+                genre?.queries?.firstOrNull(),
+                if (film == null && genre == null) "songs like ${track.title.substringBefore("(").trim()}" else null,
+            )
+            val lists = queries.map { q ->
+                async { runCatching { Browse.searchCollections(q, dev.abhi.riff.youtube.CollectionType.PLAYLIST) }.getOrDefault(emptyList()).take(4) }
+            }.awaitAll()
+            // Interleave so each reason (film, artist, genre) shows near the front.
+            val merged = (0 until 4).flatMap { i -> lists.mapNotNull { it.getOrNull(i) } }.distinctBy { it.url }.take(12)
+            if (merged.isNotEmpty()) recommendCache[track.videoId] = merged
+            _recommended.value = track.videoId to merged
+        }
+    }
+
+    fun loadHomeExtras() {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            val month = System.currentTimeMillis() - 30L * 24 * 3600 * 1000
+            val top = runCatching { Library.dao.topTracks(month, 60) }.getOrDefault(emptyList())
+            val usual = top.filter { it.plays >= 2 }.map { it.toTrack() }
+            val recentTracks = runCatching { Library.recent(20).first() }.getOrDefault(emptyList())
+            _usuals.value = (usual + recentTracks).distinctBy { it.videoId }.take(6)
+            val artists = runCatching { Library.dao.topArtists(System.currentTimeMillis() - 90L * 24 * 3600 * 1000, 10) }.getOrDefault(emptyList())
+            val pool = (top.map { it.toTrack() } + recentTracks)
+            _stations.value = artists.mapNotNull { a ->
+                pool.firstOrNull { it.artist == a.artist }?.let { Station(a.artist.substringBefore(",").substringBefore(" & ").trim(), a.thumbnailUrl ?: it.thumbnailUrl, it) }
+            }.distinctBy { it.artist }.take(8)
+            _forYou.value = runCatching { dev.abhi.riff.playback.ForYou.lists() }.getOrDefault(_forYou.value)
+        }
+    }
+
     fun loadForYou() {
         viewModelScope.launch { _forYou.value = runCatching { dev.abhi.riff.playback.ForYou.lists() }.getOrDefault(emptyList()) }
     }
@@ -328,7 +391,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun playSmart(id: String) {
         viewModelScope.launch {
             val tracks = runCatching { dev.abhi.riff.playback.ForYou.tracks(id) }.getOrDefault(emptyList())
-            if (tracks.isNotEmpty()) play(tracks, 0, shuffle = false) else _toast.value = "Couldn't build this mix right now"
+            if (tracks.isNotEmpty()) play(tracks, 0, shuffle = false, from = _forYou.value.firstOrNull { it.id == id }?.title) else _toast.value = "Couldn't build this mix right now"
         }
     }
 
@@ -460,7 +523,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             _genreMixLoading.value = null
             if (tracks.isEmpty()) _toast.value = "Couldn't build a ${genre.name} mix right now"
             else {
-                play(tracks, 0, shuffle = false)
+                play(tracks, 0, shuffle = false, from = "${genre.name} Mix")
                 dev.abhi.riff.playback.PlayStats.currentGenre = genre.id
                 _toast.value = "${genre.name} Mix · ${tracks.size} songs"
             }
@@ -483,7 +546,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 _ai.value = AiUi(result = r)
                 if (r.tracks.isEmpty()) _toast.value = "No songs found for that. Try different words."
                 else {
-                    if (autoplay) play(r.tracks, 0, shuffle = false)
+                    if (autoplay) play(r.tracks, 0, shuffle = false, from = "AI mix")
                     r.note?.let { _toast.value = it }
                 }
             }.onFailure {
@@ -499,7 +562,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     // ---------- Playback actions ----------
 
     /** [shuffle] = null keeps whatever shuffle mode the user last chose. */
-    fun play(queue: List<Track>, index: Int, shuffle: Boolean? = null) {
+    fun play(queue: List<Track>, index: Int, shuffle: Boolean? = null, from: String? = null) {
+        _playingFrom.value = from
         dev.abhi.riff.playback.PlayStats.currentGenre = null
         shuffle?.let(player::setShuffle)
         player.playQueue(queue, index)
@@ -511,6 +575,8 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      * usually other versions of the same song). The radio is filtered, the picked song is not.
      */
     fun playFromSearch(track: Track) {
+        SearchHistory.add(_search.value.query, track.title, "Song · ${track.artist}", track.thumbnailUrl)
+        _playingFrom.value = "${track.title} radio"
         dev.abhi.riff.playback.PlayStats.currentGenre = null
         player.playQueue(listOf(track), 0)
         viewModelScope.launch {
@@ -523,6 +589,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             dev.abhi.riff.playback.PlayStats.currentGenre = null
             _toast.value = "Starting radio for ${track.title}…"
+            _playingFrom.value = "${track.title} radio"
             runCatching { player.startRadio(track) }
                 .onFailure { _toast.value = "Couldn't start radio: ${it.message}" }
         }

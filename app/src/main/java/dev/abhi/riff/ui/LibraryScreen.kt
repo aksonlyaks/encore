@@ -195,12 +195,12 @@ fun LibraryScreen(
                             append("${liked.size} songs")
                             if (selected != null && likedFrom != null) append(" • from YouTube $likedFrom")
                         },
-                        tracks = liked, vm = vm,
+                        tracks = liked, vm = vm, from = "Liked songs",
                     )
                 }
                 if (liked.isEmpty()) item { EmptyNote("Songs you like (tap ♡ on the player or in a song's menu) appear here.") }
                 itemsIndexed(liked, key = { _, t -> "l-${t.videoId}" }) { i, t ->
-                    TrackRow(t, nowId == t.videoId, { vm.play(liked, i) }, vm.trackActions)
+                    TrackRow(t, nowId == t.videoId, { vm.play(liked, i, from = "Liked songs") }, vm.trackActions)
                 }
             }
             LibraryTab.Playlists -> {
@@ -261,7 +261,7 @@ fun LibraryScreen(
                 item {
                     TrackListHeader(
                         subtitle = "${done.size} downloaded" + if (downloads.size > done.size) " • ${downloads.size - done.size} in progress" else "",
-                        tracks = done, vm = vm, showDownloadAll = false,
+                        tracks = done, vm = vm, showDownloadAll = false, from = "Downloads",
                     )
                 }
                 if (waitingForWifi) item { EmptyNote("Waiting for Wi-Fi. You can allow mobile data in Settings.") }
@@ -289,7 +289,7 @@ fun LibraryScreen(
                 val tracks = history.map { it.toTrack() }
                 itemsIndexed(history, key = { i, h -> "h-$i-${h.videoId}-${h.playedAt}" }) { i, h ->
                     Column {
-                        TrackRow(tracks[i], nowId == h.videoId, { vm.play(tracks, i) }, vm.trackActions, source = h.source)
+                        TrackRow(tracks[i], nowId == h.videoId, { vm.play(tracks, i, from = "History") }, vm.trackActions, source = h.source)
                         Text(
                             DateUtils.getRelativeTimeSpanString(h.playedAt).toString() + when (h.source) {
                                 "jiosaavn" -> " · on JioSaavn (approximate time)"
@@ -340,7 +340,7 @@ private fun SignInBanner(onSignIn: () -> Unit) {
 
 /** "N songs" line with shuffle, download-all and the big green play button. */
 @Composable
-internal fun TrackListHeader(subtitle: String, tracks: List<Track>, vm: MainViewModel, showDownloadAll: Boolean = true) {
+internal fun TrackListHeader(subtitle: String, tracks: List<Track>, vm: MainViewModel, showDownloadAll: Boolean = true, from: String? = null) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -349,11 +349,11 @@ internal fun TrackListHeader(subtitle: String, tracks: List<Track>, vm: MainView
         if (showDownloadAll && tracks.isNotEmpty()) {
             IconButton(onClick = { vm.downloadAll(tracks) }) { Icon(Icons.Filled.Download, "Download all", tint = Color.White) }
         }
-        IconButton(onClick = { if (tracks.isNotEmpty()) vm.play(tracks, tracks.indices.random(), shuffle = true) }) {
+        IconButton(onClick = { if (tracks.isNotEmpty()) vm.play(tracks, tracks.indices.random(), shuffle = true, from = from) }) {
             Icon(Icons.Filled.Shuffle, "Shuffle play", tint = Color.White)
         }
         FilledIconButton(
-            onClick = { if (tracks.isNotEmpty()) vm.play(tracks, 0) },
+            onClick = { if (tracks.isNotEmpty()) vm.play(tracks, 0, from = from) },
             modifier = Modifier.size(48.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = RiffGreen, contentColor = Color.Black),
         ) { Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(28.dp)) }

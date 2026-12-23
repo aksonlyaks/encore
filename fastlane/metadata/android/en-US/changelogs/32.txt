@@ -1,0 +1,4 @@
+New Search, a fresher Home, and recommendations in the player
+- Search: voice search, recent searches (remove or clear), Trending, and a colourful Browse all grid of genres and moods
+- Home: Your usuals, Made for you, Recommended artist stations
+- Player: "Playing from" shows where your queue came from; "Recommended for this song" suggests playlists from its film or album, artist and genre

@@ -50,6 +50,9 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - `AmazonMusicAccount` (experimental): WebView sign-in on music.amazon.in, encrypted cookie, `test()` reports `config.json` field presence only. No sync yet. `AmazonCapture` (app) loads the web player hidden with the session, hooks fetch/XHR to record the player's own API JSON; test reports shapes/interface names only. `AmazonSync` (app): `my/playlists` → playlist tiles (`primaryLink` deeplink with playlists/…), `my/songs` + each playlist page → `*RowItemElement` rows (primaryText title, secondaryText* artist/duration) → matched → local "Amazon · …" playlists; daily, Sync now (also Settings Sync now).
 - `ExternalHistory` (core/playback): imported plays are `play_events` rows with `source` = jiosaavn/amazon (null = played in Encore). Services give only a recent list, mostly without times, so each sync imports only songs above last sync's top two (`head_<source>` in prefs `external_history`), timed evenly since the last sync (first sync: across 3 days). Imported plays also get `history` rows with `source` (Library › History shows a `SourceBadge`); Home recents (`dao.recent`) and the 30 s repeat check ignore them. Switch off → `clearImportedPlays()` (play_events + history). JioSaavn history: launch-data sections named hist/recent, else candidate calls (`webapi.getHistory`, `user.getHistory`, …) — unconfirmed, see the Test report. Amazon: sections headed "Recently played" on `my/recently-played` or Home (rows or tiles linking a track).
 - Queue order: `PlayerUiState.upNextOrder` walks `currentTimeline.getNextWindowIndex(…, REPEAT_MODE_OFF, shuffleModeEnabled)`; `QueueScreen` lists that, not raw indices. Move-up is hidden while shuffled.
+- Search home (`SearchHome.kt`): shown while the query is blank — `SearchHistory` (prefs `search_history`, recorded on song play / collection open / IME submit / voice), Trending = `home.charts`, Browse all = `Genres.all` tiles with `ArtworkProvider.genre` art. Mic = `RecognizerIntent`.
+- Player: `vm.play(…, from = "…")` sets `playingFrom`; `PlayerPlaylists` shows it plus `vm.recommendFor(track)` (film from `(From "X")` / `- X` in the title, main artist "hits", genre query → playlist search, interleaved, cached per song; `recommended.first` is `…id` while loading).
+- Home extras: `vm.loadHomeExtras()` → `usuals` (top tracks 30 d with ≥2 plays, then recents), `stations` (top artists 90 d + a seed song → `startRadio`), `forYou` row.
 - Android Auto Home must stay short: while driving the head unit shows only the first few items of a list, so `AutoBrowser.home()` returns one play tile plus section folders (`home:moment`, `home:saavn`, `recent`, `home:mixes`, `picks`, `trending`), never flat song lists.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
 
@@ -192,3 +195,8 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 
 ### v0.10.6
 - Queue shows the shuffled play order when shuffle is on (`upNextOrder`); move-up hidden while shuffled
+
+### v0.11.0 — Search, Home and player recommendations
+- Search home: voice search, recent searches, Trending, Browse all grid
+- Home: Your usuals grid, Made for you row, Recommended artist stations
+- Player: Playing from card (queue source + next covers) and Recommended for this song (film/album, artist, genre playlists)

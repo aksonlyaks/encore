@@ -71,7 +71,7 @@ private fun BackButton(onBack: () -> Unit) {
 
 /** Big green play button + shuffle, as on Spotify album pages. */
 @Composable
-private fun PlayControls(tracks: List<Track>, vm: MainViewModel, extra: @Composable () -> Unit = {}) {
+private fun PlayControls(tracks: List<Track>, vm: MainViewModel, from: String? = null, extra: @Composable () -> Unit = {}) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -79,11 +79,11 @@ private fun PlayControls(tracks: List<Track>, vm: MainViewModel, extra: @Composa
     ) {
         extra()
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { if (tracks.isNotEmpty()) vm.play(tracks, tracks.indices.random(), shuffle = true) }) {
+        IconButton(onClick = { if (tracks.isNotEmpty()) vm.play(tracks, tracks.indices.random(), shuffle = true, from = from) }) {
             Icon(Icons.Filled.Shuffle, "Shuffle play", tint = Color.White)
         }
         FilledIconButton(
-            onClick = { if (tracks.isNotEmpty()) vm.play(tracks, 0) },
+            onClick = { if (tracks.isNotEmpty()) vm.play(tracks, 0, from = from) },
             modifier = Modifier.size(56.dp),
             colors = IconButtonDefaults.filledIconButtonColors(containerColor = RiffGreen, contentColor = Color.Black),
         ) { Icon(Icons.Filled.PlayArrow, "Play", modifier = Modifier.size(32.dp)) }
@@ -118,7 +118,7 @@ fun PlaylistScreen(url: String, vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
             item {
-                PlayControls(detail.tracks, vm) {
+                PlayControls(detail.tracks, vm, from = detail.title) {
                     IconButton(onClick = { vm.saveCopy(detail.title, detail.tracks) }) {
                         Icon(Icons.Filled.LibraryAdd, "Save to Your Library", tint = Color.White)
                     }
@@ -128,7 +128,7 @@ fun PlaylistScreen(url: String, vm: MainViewModel, onBack: () -> Unit) {
                 }
             }
             itemsIndexed(detail.tracks, key = { i, t -> "$i-${t.videoId}" }) { index, track ->
-                TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(detail.tracks, index) }, vm.trackActions)
+                TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(detail.tracks, index, from = detail.title) }, vm.trackActions)
             }
         }
     }
@@ -159,7 +159,7 @@ fun ArtistScreen(url: String, vm: MainViewModel, onBack: () -> Unit, onOpen: (Mu
                 }
             }
             item {
-                PlayControls(artist.songs, vm) {
+                PlayControls(artist.songs, vm, from = artist.name) {
                     if (artist.subscribers > 0) {
                         Text("${Browse.compact(artist.subscribers)} subscribers", color = RiffMuted)
                     }
@@ -174,7 +174,7 @@ fun ArtistScreen(url: String, vm: MainViewModel, onBack: () -> Unit, onOpen: (Mu
                 item { SectionHeader("Popular") }
                 val top = artist.songs.take(10)
                 itemsIndexed(top, key = { i, t -> "s$i-${t.videoId}" }) { index, track ->
-                    TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(artist.songs, index) }, vm.trackActions, index = index)
+                    TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(artist.songs, index, from = artist.name) }, vm.trackActions, index = index)
                 }
             }
             if (artist.albums.isNotEmpty()) {

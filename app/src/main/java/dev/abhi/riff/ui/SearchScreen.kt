@@ -42,7 +42,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 
 @Composable
-fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit) {
+fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit, onOpenGenre: (String) -> Unit) {
     val state by vm.search.collectAsStateWithLifecycle()
     val player by vm.player.state.collectAsStateWithLifecycle()
     val keyboard = LocalSoftwareKeyboardController.current
@@ -57,19 +57,19 @@ fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit) {
         TextField(
             value = state.query,
             onValueChange = vm::onQueryChange,
-            placeholder = { Text("What do you want to listen to?", color = Color.DarkGray) },
+            placeholder = { Text("Songs, artists, albums, playlists", color = Color.DarkGray) },
             leadingIcon = { Icon(Icons.Filled.Search, null, tint = Color.Black) },
             trailingIcon = {
                 if (state.query.isNotEmpty()) {
                     IconButton(onClick = { vm.onQueryChange("") }) {
                         Icon(Icons.Filled.Close, "Clear", tint = Color.Black)
                     }
-                }
+                } else VoiceSearchButton(Color.Black) { q -> vm.onQueryChange(q); vm.submit(); dev.abhi.riff.SearchHistory.add(q) }
             },
             singleLine = true,
             shape = RoundedCornerShape(8.dp),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            keyboardActions = KeyboardActions(onSearch = { vm.submit(); keyboard?.hide() }),
+            keyboardActions = KeyboardActions(onSearch = { vm.submit(); dev.abhi.riff.SearchHistory.add(state.query); keyboard?.hide() }),
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.White,
                 unfocusedContainerColor = Color.White,
@@ -102,6 +102,8 @@ fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit) {
         val empty = state.tracks.isEmpty() && state.collections.isEmpty()
         Box(Modifier.fillMaxSize()) {
             when {
+                state.query.isBlank() -> SearchHome(vm, onSearch = { q -> keyboard?.hide(); vm.onQueryChange(q); vm.submit() }, onOpenGenre = onOpenGenre)
+
                 state.loading && empty ->
                     CircularProgressIndicator(Modifier.align(Alignment.Center))
 
@@ -125,7 +127,11 @@ fun SearchScreen(vm: MainViewModel, onOpen: (MusicCollection) -> Unit) {
                         )
                     }
                     items(state.collections, key = { it.url }) { item ->
-                        CollectionRow(item) { keyboard?.hide(); onOpen(item) }
+                        CollectionRow(item) {
+                            keyboard?.hide()
+                            dev.abhi.riff.SearchHistory.add(state.query, item.title, "${state.filter.label.removeSuffix("s")} · ${item.subtitle}", item.thumbnailUrl)
+                            onOpen(item)
+                        }
                     }
                 }
             }

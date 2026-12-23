@@ -133,7 +133,7 @@ fun LibraryPlaylistScreen(id: String, vm: MainViewModel, onBack: () -> Unit) {
                 )
             }
         }
-        item { TrackListHeader("${tracks.size} songs", tracks, vm) }
+        item { TrackListHeader("${tracks.size} songs", tracks, vm, from = p?.title) }
         if (tracks.isEmpty()) item { EmptyNote("No songs yet. Use “Add to playlist” in any song's menu.") }
         itemsIndexed(tracks, key = { i, t -> "$i-${t.videoId}" }) { index, track ->
             val extra = if (p?.isRemote == false) {
@@ -144,7 +144,7 @@ fun LibraryPlaylistScreen(id: String, vm: MainViewModel, onBack: () -> Unit) {
             } else {
                 emptyList()
             }
-            TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(tracks, index) }, vm.trackActions, extraMenu = extra)
+            TrackRow(track, player.nowPlaying?.mediaId == track.videoId, { vm.play(tracks, index, from = p?.title) }, vm.trackActions, extraMenu = extra)
         }
     }
 }

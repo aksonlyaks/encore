@@ -52,6 +52,7 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Queue order: `PlayerUiState.upNextOrder` walks `currentTimeline.getNextWindowIndex(…, REPEAT_MODE_OFF, shuffleModeEnabled)`; `QueueScreen` lists that, not raw indices. Move-up is hidden while shuffled.
 - Search home (`SearchHome.kt`): shown while the query is blank — `SearchHistory` (prefs `search_history`, recorded on song play / collection open / IME submit / voice), Trending = `home.charts`, Browse all = `Genres.all` tiles with `ArtworkProvider.genre` art. Mic = `RecognizerIntent`.
 - Player: `vm.play(…, from = "…")` sets `playingFrom`; `PlayerPlaylists` shows it plus `vm.recommendFor(track)` (film from `(From "X")` / `- X` in the title, main artist "hits", genre query → playlist search, interleaved, cached per song; `recommended.first` is `…id` while loading).
+- Library sections order: Playlists, History, For you, Liked, Downloads; the open section lives in `vm.librarySection` (prefs `home` › `library_section`), not `rememberSaveable`, because `LibraryScreen` is disposed when a playlist route is pushed.
 - Home extras: `vm.loadHomeExtras()` → `usuals` (top tracks 30 d with ≥2 plays, then recents), `stations` (top artists 90 d + a seed song → `startRadio`), `forYou` row.
 - Android Auto Home must stay short: while driving the head unit shows only the first few items of a list, so `AutoBrowser.home()` returns one play tile plus section folders (`home:moment`, `home:saavn`, `recent`, `home:mixes`, `picks`, `trending`), never flat song lists.
 - When YouTube breaks: bump `newpipeExtractor` in `gradle/libs.versions.toml` to the newest tag and rebuild.
@@ -200,3 +201,6 @@ Encore (formerly **Riff**) is a personal, GPL-3.0 Spotify-style YouTube Music pl
 - Search home: voice search, recent searches, Trending, Browse all grid
 - Home: Your usuals grid, Made for you row, Recommended artist stations
 - Player: Playing from card (queue source + next covers) and Recommended for this song (film/album, artist, genre playlists)
+
+### v0.11.1
+- Library: Playlists first, History second; last open section remembered across navigation and restarts

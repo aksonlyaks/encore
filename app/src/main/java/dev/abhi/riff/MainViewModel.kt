@@ -154,6 +154,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val feedCache = File(app.filesDir, "home_feed.json")
     // Declared before init: init starts work on the main thread immediately and uses these.
     private val homePrefs = app.getSharedPreferences("home", android.content.Context.MODE_PRIVATE)
+
+    /** Library section last open, so coming back (or reopening the app) returns to it. */
+    private val _librarySection = MutableStateFlow(homePrefs.getString("library_section", "Playlists") ?: "Playlists")
+    val librarySection: StateFlow<String> = _librarySection.asStateFlow()
+    fun setLibrarySection(name: String) {
+        _librarySection.value = name
+        homePrefs.edit().putString("library_section", name).apply()
+    }
     private var momentJob: Job? = null
     /** Title/artwork of TV playlists opened from Home, keyed by browse id. */
     private val tvPlaylistMeta = mutableMapOf<String, FeedItem.Playlist>()

@@ -92,7 +92,7 @@ import dev.abhi.riff.account.SignInStep
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
-private enum class LibraryTab(val label: String) { ForYou("For you"), Liked("Liked songs"), Playlists("Playlists"), Downloads("Downloads"), History("History") }
+private enum class LibraryTab(val label: String) { Playlists("Playlists"), History("History"), ForYou("For you"), Liked("Liked songs"), Downloads("Downloads") }
 
 @Composable
 fun LibraryScreen(
@@ -111,7 +111,9 @@ fun LibraryScreen(
     val downloads by vm.downloads.collectAsStateWithLifecycle()
     val history by vm.history.collectAsStateWithLifecycle()
     val waitingForWifi by Downloads.waitingForWifi.collectAsStateWithLifecycle()
-    var tab by rememberSaveable { mutableStateOf(LibraryTab.ForYou) }
+    // Kept in the view model so returning from a playlist (or reopening the app) shows the same section.
+    val section by vm.librarySection.collectAsStateWithLifecycle()
+    val tab = LibraryTab.entries.firstOrNull { it.name == section } ?: LibraryTab.Playlists
     val forYou by vm.forYou.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { vm.loadForYou() }
     var creating by remember { mutableStateOf(false) }
@@ -162,7 +164,7 @@ fun LibraryScreen(
                 items(LibraryTab.entries) { t ->
                     FilterChip(
                         selected = tab == t,
-                        onClick = { tab = t },
+                        onClick = { vm.setLibrarySection(t.name) },
                         label = { Text(t.label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = RiffGreen, selectedLabelColor = Color.Black,

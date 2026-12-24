@@ -1,0 +1,2 @@
+- Library opens with Playlists, then History, then For you, Liked songs and Downloads
+- Library remembers the section you were in: going back from a playlist (or reopening Encore) returns to it

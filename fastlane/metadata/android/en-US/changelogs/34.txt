@@ -1,0 +1,1 @@
+- Fix: search no longer shows "Search failed: … was cancelled" when you keep typing or tap Search; a slow older search can't overwrite newer results

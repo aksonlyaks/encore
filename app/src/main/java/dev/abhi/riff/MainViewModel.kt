@@ -34,6 +34,7 @@ import java.io.File
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -491,10 +492,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 SearchFilter.Playlists -> emptyList<Track>() to Browse.searchCollections(query, CollectionType.PLAYLIST)
             }
         }.onSuccess { (tracks, collections) ->
+            if (isStale(query, filter)) return
             _search.update { it.copy(loading = false, tracks = tracks, collections = collections) }
         }.onFailure { e ->
+            // A newer keystroke / Search tap cancels this job: that's not an error, and an old
+            // search finishing late must not overwrite the newer one's results.
+            if (e is kotlinx.coroutines.CancellationException) throw e
+            if (isStale(query, filter)) return
             _search.update { it.copy(loading = false, error = e.message ?: e.javaClass.simpleName) }
         }
+    }
+
+    private suspend fun isStale(query: String, filter: SearchFilter): Boolean {
+        val s = _search.value
+        return !kotlin.coroutines.coroutineContext.isActive || s.query != query || s.filter != filter
     }
 
     // ---------- Detail pages ----------
